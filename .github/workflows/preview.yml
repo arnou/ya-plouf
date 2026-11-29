@@ -17,8 +17,8 @@ jobs:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -42,8 +42,8 @@ jobs:
       SAFETY_SIGNING_KEY: ${{ secrets.PREVIEW_SAFETY_SIGNING_KEY }}
       PAGES_PROJECT: ya-plouf
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -107,7 +107,7 @@ jobs:
       - name: Vérifier la preview frontend
         run: curl --fail --retry 5 --retry-delay 3 "${{ steps.pages.outputs.url }}"
       - name: Publier les URL de recette
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         env:
           PAGES_PREVIEW_URL: ${{ steps.pages.outputs.url }}
         with:
@@ -149,8 +149,8 @@ jobs:
       HYPERDRIVE_ID: ${{ secrets.PREVIEW_HYPERDRIVE_ID }}
       PAGES_PROJECT: ya-plouf
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
