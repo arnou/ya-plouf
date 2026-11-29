@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { Commission, CommissionDetail, CommissionInput, CommissionMember } from "../domain/commission.ts";
+import type { Commission, CommissionMember } from "../domain/commission.ts";
 import type { CommissionStore } from "../application/commissions.ts";
 
 type CommissionRow = { id: string; name: string; description: string; member_count: number; created_at: string; updated_at: string };

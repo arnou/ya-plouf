@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { Member, MemberInput, MemberStatus } from "../domain/member.ts";
+import type { Member, MemberStatus } from "../domain/member.ts";
 import type { MemberStore } from "../application/members.ts";
 
 type MemberRow = {
