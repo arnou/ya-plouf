@@ -1,50 +1,45 @@
-# Architecture technique — agnostique fournisseur
+# Architecture technique du MVP
 
 ## Principes
 
-1. **Cœur métier pur** : aucune dépendance à Cloudflare, Google, AWS, PostgreSQL ou à un framework HTTP dans les règles métier.
-2. **Ports et adaptateurs** : interfaces pour stockage, courriels, agenda, authentification, horloge et identifiants ; implémentations interchangeables.
-3. **API HTTP portable** : backend TypeScript avec adaptateurs Node.js et Cloudflare Workers (Hono proposé, à confirmer).
-4. **PWA autonome** : React + TypeScript + Vite, Service Worker, IndexedDB et protocole de synchronisation indépendant de l'hébergement.
-5. **PostgreSQL initial** : stockage de référence, avec migrations, contraintes et transactions ; un autre SGBD nécessitera son propre adaptateur et des tests d'équivalence.
+- Le domaine reste indépendant de PostgreSQL, Hono, React et de tout
+  fournisseur cloud.
+- L'API HTTP porte les cas d'usage ; elle ne contient pas de règles métier
+  dispersées dans les contrôleurs.
+- PostgreSQL est le stockage de référence du développement local.
+- L'interface React/Vite consomme l'API et reste remplaçable.
+- L'authentification sera ajoutée derrière un port dédié ; son absence actuelle
+  ne doit pas contaminer le domaine des adhérents.
 
-## Structure cible (non entièrement implémentée)
+## Structure utile maintenant
 
 ```text
-apps/
-  web/                       # React PWA
-  api/                       # API HTTP portable
-packages/
-  domain/                    # Entités et invariants métier
-  application/               # Cas d'usage, ports
-  contracts/                 # Schémas et DTO versionnés
-  persistence-postgres/      # Adaptateur SQL transactionnel
-  integrations-google/       # Adaptateur Google Agenda
-  integrations-email/        # Adaptateur d'envoi
-infrastructure/
-  docker/                    # Développement local / VPS
-  cloudflare/                # Worker, routes, bindings
-  # autres cibles à la demande
+apps/web/                       # interface de gestion
+apps/api/                       # API HTTP
+packages/domain/                # règles de l'adhérent
+packages/application/           # cas d'usage et ports
+packages/contracts/             # schémas d'entrée et de sortie
+packages/persistence-postgres/  # adaptateur PostgreSQL
 ```
 
-**Règle d'import** : `domain` ne dépend de rien ; `application` dépend de `domain` et de contrats abstraits ; les adaptateurs dépendent des ports, jamais l'inverse.
+Les modules de sorties, de feuille de sécurité, d'offline et de finances sont
+reportés. Ils ne doivent pas imposer leur complexité au premier parcours.
 
-## Déploiements
+## API du MVP
 
-- **Référence locale** : Docker Compose, API Node.js, PostgreSQL, frontend Vite/serveur statique.
-- **Production envisagée pour le club** : frontend/API Cloudflare + PostgreSQL managé, sans importer les APIs Cloudflare dans le domaine.
-- **Alternative** : VPS Docker Compose (frontend, API, PostgreSQL), avec sauvegardes externes.
-- **Google Agenda** : premier adaptateur de calendrier, mais contrat `CalendarProvider` neutre.
+- `GET /api/members`
+- `POST /api/members`
+- `GET /api/members/:id`
+- `PATCH /api/members/:id`
+- `POST /api/members/:id/archive`
+- `POST /api/members/:id/restore`
 
-## API indicative (à spécifier)
+Les contrats d'erreur et la validation doivent être partagés entre l'API et
+l'interface. Les opérations d'écriture doivent être testables sans démarrer
+l'interface.
 
-- `POST /sorties`, `POST /sorties/{id}/publier`, `GET /sorties/{id}/inscriptions`
-- `POST /sorties/{id}/inscriptions`, `POST /sorties/{id}/feuille-securite/initialiser`
-- `POST /sorties/{id}/offline/reserver`, `POST /sorties/{id}/sync`, `POST /sorties/{id}/offline/liberer`
-- `POST /sorties/{id}/feuille-frais/valider`, `POST /sorties/{id}/feuille-frais/comptabiliser`
+## Déploiement
 
-Les routes ne sont **pas des API implémentées** ; préciser authentification, schémas, versions, idempotence, erreurs et contrôle d'accès avant codage.
-
-## Hors ligne
-
-Les commandes locales portent `eventId`, `outingId`, `deviceId`, `sequence`, `baseVersion`, `occurredAt` et données métier. Le serveur conserve un registre d'événements traités et acquitte explicitement. La résolution de conflits est contrôlée, jamais silencieuse. Aucun mouvement financier n'est exécuté depuis le client hors ligne.
+Docker Compose et PostgreSQL restent la cible locale. Comme l'authentification
+n'est pas encore disponible, ce déploiement est destiné au développement ou à
+un réseau de confiance uniquement.

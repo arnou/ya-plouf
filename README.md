@@ -2,7 +2,18 @@
 
 [Dépôt GitHub](https://github.com/arnou/ya-plouf)
 
-Application open source **AGPL-3.0-only** de gestion de clubs de plongée. Le premier parcours disponible couvre la préparation en ligne de la feuille de sécurité par le DP désigné.
+Application open source **AGPL-3.0-only** de gestion de clubs de plongée. Le
+premier objectif est un référentiel simple pour gérer la liste des adhérents.
+
+## Périmètre actuel
+
+Le MVP couvre la création, la consultation, la recherche, la modification,
+l'archivage et la réactivation des fiches adhérents. L'authentification est
+reportée : l'application ne doit donc être utilisée que localement ou sur un
+réseau de confiance.
+
+Les sorties, la feuille de sécurité, le mode hors ligne, les formations et les
+finances sont documentés comme évolutions futures.
 
 ## Essayer le parcours avec des données fictives
 
@@ -13,11 +24,11 @@ docker compose up --build -d
 docker compose exec app npm run demo
 ```
 
-Ouvrir [http://localhost:3000](http://localhost:3000) et saisir l’identifiant de sortie et le jeton DP affichés par la commande de démonstration. Le jeton expire après huit heures et reste en mémoire dans l’interface. Il donne accès à la sortie fictive créée par cette exécution.
+Le parcours de démonstration de la feuille de sécurité existant dans le dépôt
+est conservé comme prototype technique. Il ne représente pas le MVP actuel et
+ne doit pas être pris comme le parcours produit de référence.
 
-Le DP peut prévisualiser les inscrits confirmés, initialiser la feuille alors que les inscriptions sont ouvertes, ajouter un adhérent ou un invité, retirer un participant et examiner les écarts. Chaque modification du niveau détenu, des qualifications ou du CACI proposée par le référentiel est soumise séparément au DP. Tant que le club n’a pas défini de référentiel CACI, une date renseignée appelle une vérification et une date absente déclenche une alerte.
-
-Les comptes et sorties de ce parcours sont fournis par la démonstration. L’administration des comptes, l’inscription publique, la réservation et la synchronisation hors ligne, l’export réglementaire et les finances restent à réaliser. Utiliser uniquement des données fictives avec ce socle local.
+Utiliser uniquement des données fictives avec ce socle local.
 
 ## Développer
 
@@ -37,6 +48,7 @@ Pendant le développement, `npm run dev:web` démarre Vite avec un proxy vers l�
 Le domaine TypeScript contient les règles métier. Les cas d’usage s’appuient sur des ports. Hono fournit l’entrée HTTP et PostgreSQL fournit le stockage transactionnel. React et Vite fournissent l’interface DP.
 
 - [Cahier des charges](docs/README.md)
+- [Gestion des adhérents](docs/functional/02-gestion-adherents.md)
 - [Architecture cible](docs/architecture/README.md)
 - [Previews Cloudflare par pull request](docs/deployment/cloudflare-preview.md)
 - [Parcours de préparation de la feuille de sécurité](docs/functional/03-securite-hors-ligne.md)
