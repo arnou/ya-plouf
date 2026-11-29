@@ -80,6 +80,7 @@ async function memberRequest<T>(path: string, options?: RequestInit): Promise<T>
     const body = await response.json().catch(() => ({}));
     throw new RequestError(response.status, body.error);
   }
+  if (response.status === 204) return undefined as T;
   return response.json();
 }
 

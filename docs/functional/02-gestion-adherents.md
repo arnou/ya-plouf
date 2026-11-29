@@ -70,6 +70,8 @@ et la conformité.
 - Une qualification complémentaire ne remplace pas le niveau détenu.
 - Une date de CACI est stockée comme information déclarée ; le MVP ne conclut
   pas qu'un adhérent est apte à plonger et ne calcule pas de date d'expiration.
+  La date doit toutefois être une date calendaire réelle.
+- Le niveau détenu doit appartenir à la liste proposée par l'application.
 - La photo est facultative et ne doit pas être utilisée pour déduire l'identité
   sans vérification humaine.
 - Les données personnelles réelles ne doivent pas être ajoutées aux fixtures,

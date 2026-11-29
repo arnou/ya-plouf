@@ -18,6 +18,11 @@ test("normalise une fiche adhérent sans confondre le niveau détenu", () => {
 
 test("refuse une identité incomplète et une date de CACI invalide", () => {
   assert.deepEqual(validateMemberInput({ ...input, firstName: " ", lastCaci: "hier" }), ["first_name_required", "invalid_last_caci"]);
+  assert.deepEqual(validateMemberInput({ ...input, lastCaci: "2026-02-31" }), ["invalid_last_caci"]);
+});
+
+test("refuse un niveau qui ne fait pas partie de la liste FFESSM", () => {
+  assert.deepEqual(validateMemberInput({ ...input, heldLevel: "N99" }), ["invalid_held_level"]);
 });
 
 test("refuse les compétences exclusives sélectionnées ensemble", () => {
