@@ -1,4 +1,4 @@
-FROM docker.io/library/node:22-bookworm-slim
+FROM docker.io/library/node:24-bookworm-slim
 LABEL org.opencontainers.image.title="Y'a plouf !" \
       org.opencontainers.image.source="https://github.com/arnou/ya-plouf"
 WORKDIR /app

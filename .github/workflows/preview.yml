@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.19.0
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run check
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.19.0
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Provisionner le schéma PostgreSQL de la PR
@@ -152,7 +152,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.19.0
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Supprimer le schéma PostgreSQL de la PR
