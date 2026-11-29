@@ -1,40 +1,33 @@
 # Feuille de route
 
-> Les étapes décrivent le **travail à réaliser**, pas des fonctionnalités déjà livrées.
+## Étape 1 — MVP : référentiel adhérents
 
-## Étape 0 — Fondations open source
+- [ ] Modèle de données des adhérents.
+- [ ] API de lecture, création et modification.
+- [ ] Archivage et réactivation.
+- [ ] Interface de liste, recherche et fiche.
+- [ ] Tests du domaine, de l'API et du parcours principal.
+- [ ] Données de démonstration exclusivement fictives.
+- [ ] Commissions et rattachement des adhérents avec rôle facultatif.
 
-- [ ] Dépôt public et licence AGPL-3.0 complète.
-- [ ] Monorepo agnostique : web, API portable, domaine, application, adaptateurs.
-- [ ] Démarrage local Docker Compose avec PostgreSQL.
-- [ ] CI : lint, typage, tests, build, sécurité des dépendances.
-- [ ] Documentation des conventions et des contributions.
+L'accès est volontairement sans authentification pendant cette étape et doit
+rester limité à un environnement local ou de confiance.
 
-## Étape 1 — Référentiel et sorties
+## Étape 2 — Accès et qualité du référentiel
 
-- [ ] Authentification, permissions, adhérents, niveau en vigueur, qualifications, date CACI.
-- [ ] Création et suivi des sorties.
-- [ ] Modèles de formulaires et inscriptions, capacité, liste d'attente.
-- [ ] Modèles de courriels et envoi contrôlé.
-- [ ] Adaptateur Google Agenda partagé (création, mise à jour, annulation).
+- [ ] Comptes utilisateurs, connexion, sessions et permissions.
+- [ ] Journal des modifications sensibles.
+- [ ] Politique de conservation et d'effacement.
+- [ ] Validation métier détaillée des qualifications et du CACI.
 
-## Étape 2 — Feuille de sécurité et hors ligne
+## Étape 3 — Sorties et inscriptions
 
-- [ ] Initialisation depuis inscriptions confirmées ; niveau en vigueur et CACI.
-- [ ] Contrôles, palanquées, présence et rôle réel par plongée.
-- [ ] Paquet hors ligne, réservation exclusive de l'appareil DP.
-- [ ] IndexedDB, service worker, file d'événements et synchronisation idempotente.
-- [ ] Exports de feuille de sécurité et tests en conditions déconnectées.
+- [ ] Création de sorties et inscriptions.
+- [ ] Notifications et agenda partagé.
+- [ ] Réutilisation du référentiel adhérents.
 
-## Étape 3 — Formations et finances
+## Étape 4 — Sécurité, hors ligne et finances
 
-- [ ] Formations et inscriptions, journal de crédits.
-- [ ] Tarif unique historisé, règles de facturation par plongée.
-- [ ] Feuille de frais : contrôle, approbation, comptabilisation atomique.
-- [ ] Comptes adhérents, versements, corrections et audit.
-
-## Étape 4 — Exploitation
-
-- [ ] Déploiement Cloudflare via adaptateur dédié, sans couplage métier.
-- [ ] Déploiement VPS documenté, sauvegardes et restauration.
-- [ ] Tests de sécurité, conformité, performance et reprise après incident.
+- [ ] Feuille de sécurité et palanquées.
+- [ ] Mode hors ligne réservé au DP.
+- [ ] Formations, crédits et comptes financiers.

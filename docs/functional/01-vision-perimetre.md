@@ -1,43 +1,64 @@
-# Vision, périmètre et glossaire
+# Vision et périmètre actuel
 
 ## Objectif
 
-**Y'a plouf !** est une application web progressive (PWA), open source **AGPL-3.0**, destinée à gérer les activités d'un club de plongée, de l'annonce d'une sortie à sa clôture financière. Elle doit être réutilisable par d'autres associations et déployable indépendamment d'un hébergeur particulier.
+Y'a plouf ! commence par un besoin simple : tenir à jour le référentiel des
+adhérents d'un club de plongée. Cette base servira ensuite aux sorties, aux
+inscriptions et à la préparation des feuilles de sécurité.
 
-## Principaux utilisateurs
+Le premier livrable doit rester petit, compréhensible et utilisable seul. Il
+ne cherche pas encore à gérer tout le cycle de vie d'une sortie.
 
-- **Adhérent** : consulte les sorties, s'inscrit, annule son inscription, consulte selon droits ses informations et son compte.
-- **Organisateur / responsable de sortie** : prépare et publie la sortie, suit les inscriptions et les communications.
-- **Directeur de plongée (DP)** : vérifie les aptitudes, prépare et valide les palanquées et la feuille de sécurité, travaille éventuellement hors connexion.
-- **Responsable formation** : gère les inscriptions aux formations et leurs crédits.
-- **Trésorier / personne habilitée** : contrôle, approuve et comptabilise les feuilles de frais et les mouvements.
-- **Administrateur** : paramètre tarifs, modèles, droits et intégrations.
+## MVP — gestion des adhérents
 
-Une même personne peut cumuler des rôles ; chaque opération doit contrôler les permissions correspondantes.
+L'application permet de :
 
-## Cycle de vie
+- afficher la liste des adhérents ;
+- rechercher un adhérent par son nom, son prénom ou son adresse électronique ;
+- créer une fiche adhérent ;
+- modifier une fiche adhérent ;
+- archiver un adhérent qui n'est plus actif ;
+- réactiver un adhérent archivé ;
+- distinguer les adhérents actifs des adhérents archivés.
 
-1. Création d'une sortie et application d'un modèle.
-2. Génération du formulaire d'inscription, du courriel et de l'événement d'agenda.
-3. Publication, inscriptions, confirmations, annulations et liste d'attente.
-4. Initialisation contrôlée de la feuille de sécurité à partir des inscrits confirmés.
-5. Préparation des palanquées, vérifications et réservation hors ligne du DP.
-6. Réalisation des plongées, constat des rôles et activités effectifs.
-7. Synchronisation, contrôle de la feuille de sécurité.
-8. Production, vérification, approbation puis comptabilisation de la feuille de frais.
-9. Consultation des comptes, rapprochements, archivage et audit.
+Une fiche contient les informations utiles au référentiel :
 
-## Périmètre de la V1
+- prénom et nom ;
+- adresse électronique et téléphone, facultatifs ;
+- niveau de plongée actuellement détenu, facultatif ;
+- qualifications complémentaires, facultatives ;
+- date du dernier CACI, facultative ;
+- statut actif ou archivé.
 
-**Validé** : adhérents, niveaux et qualifications, CACI, sorties, inscriptions, feuilles de sécurité, mode hors ligne DP, formations/crédits, tarif unique par plongée, frais et comptes adhérents.
+Le niveau détenu est le niveau déjà obtenu. Un niveau préparé dans le cadre
+d'une future formation ne doit pas être enregistré comme niveau détenu.
 
-**Proposé** : notifications automatiques, modèles versionnés, export iCalendar, tableaux de bord et gestion avancée de plusieurs associations dans une même instance.
+## Accès provisoire
 
-## Glossaire
+Pour ce premier livrable, l'interface est accessible sans authentification et
+toute personne qui y accède peut gérer les adhérents. Cette décision est
+uniquement adaptée au développement ou à une installation locale de confiance.
+Elle ne constitue pas un modèle de sécurité pour une mise en production.
 
-- **CACI** : certificat médical d'absence de contre-indication ; sa validité est à contrôler selon les règles applicables et la situation du plongeur.
-- **Niveau en vigueur** : niveau de plongée **détenu/acquis** par l'adhérent, distinct du niveau en cours de préparation.
-- **Palanquée** : groupe de plongeurs affectés à une plongée.
-- **Crédit de formation** : droit à une plongée de formation lié à une inscription à une formation déterminée.
-- **Feuille de sécurité** : document de préparation et de suivi des plongées ; ses mentions obligatoires et son format doivent être validés par rapport à la réglementation applicable.
-- **Feuille de frais** : document interne de calcul et de comptabilisation des plongées facturables.
+La gestion des comptes, de la connexion, des sessions et des permissions sera
+traitée dans une étape dédiée, avant toute exposition publique de l'application.
+
+## Hors périmètre du MVP
+
+Les fonctionnalités suivantes sont reportées :
+
+- sorties, inscriptions et listes d'attente ;
+- feuille de sécurité, palanquées et mode hors ligne ;
+- formations et crédits ;
+- tarifs, feuilles de frais et comptes financiers ;
+- courriels et agenda partagé ;
+- authentification, utilisateurs et rôles.
+
+## Glossaire minimal
+
+- **Adhérent** : personne enregistrée dans le référentiel du club.
+- **Niveau détenu** : niveau de plongée acquis et actuellement enregistré.
+- **Qualification complémentaire** : aptitude ou qualification en plus du niveau
+  détenu, par exemple une qualification d'encadrant.
+- **CACI** : certificat médical d'absence de contre-indication. Le MVP stocke
+  uniquement sa date, sans interpréter sa validité.

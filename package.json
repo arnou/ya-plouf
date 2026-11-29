@@ -11,7 +11,7 @@
   "engines": { "node": ">=22.19" },
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "lint": "npx --yes @biomejs/biome@1.9.4 lint apps packages scripts tests",
+    "lint": "biome lint apps packages scripts tests",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "build": "tsc --noEmit && vite build apps/web",
@@ -34,6 +34,7 @@
     "@types/pg": "^8.15.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@biomejs/biome": "^2.6.8",
     "typescript": "^5.9.3",
     "vite": "^7.2.0"
   }

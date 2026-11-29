@@ -15,9 +15,20 @@
 - Recommended GitHub Project views: detailed Backlog, Kanban, concise Roadmap with five `epic` issues filtered by `label:epic`. `Priority` is a manually created single-select field, not automatically synchronized with priority labels.
 - GitHub issue #13: https://github.com/arnou/ya-plouf/issues/13 — 'Initialiser la feuille de sécurité depuis les inscriptions'. Its initial acceptance criteria were DP-triggered initialization, manual add/remove, and reimport without overwriting validated edits.
 
-## Product scope
+## Product scope actuel
+Le projet repart avec un MVP limité à la gestion du référentiel des adhérents.
+L'interface doit permettre de lister, rechercher, créer, modifier, archiver et
+réactiver une fiche adhérent. Une fiche contient l'identité, des coordonnées
+facultatives, le niveau détenu, les qualifications complémentaires et la date
+du dernier CACI. Les adhérents archivés restent conservés.
+
+L'authentification, les comptes, les permissions, les sorties, les inscriptions,
+la feuille de sécurité, le hors-ligne et les finances sont reportés. L'accès
+sans authentification est accepté uniquement pour le développement ou une
+installation locale de confiance.
+
 ### Members
-Identity/contact details; currently held diving level; complementary qualifications; last CACI (medical fitness certificate) date; training enrollments. Never confuse held qualification with target qualification in training.
+Identity/contact details; currently held diving level; complementary qualifications; last CACI (medical fitness certificate) date. Never confuse held qualification with target qualification in training.
 
 ### Outings and registrations
 Responsible user creates outing with location/date/time/capacity. Configurable templates produce a self-hosted member signup form, email invitation with form link, and a shared Google Calendar event through an interchangeable adapter. Registrations have confirmed/waitlisted/cancelled states; no duplicate signup. Responsible user manages registrations; DP prepares safety sheet.
@@ -54,12 +65,18 @@ React/TypeScript/Vite PWA; portable Hono TypeScript API; pure domain/application
 ## Suggested entities
 members, qualifications, outings, registrations, dives, dive_participants, training, training_enrollments, credit_movements, unit_price_history, fee_sheets, fee_lines, member_accounts, financial_movements, payments, users, roles, permissions, audit, form/email/event templates, publication/sync state, safety_sheet, safety_sheet_participants, snapshots.
 
-## Implementation priorities
-1. Inspect current repo, docs, schema, issues, tests, and git status.
-2. Confirm open product decisions for issue #13.
-3. Propose detailed API contracts and PostgreSQL schema for safety-sheet initialization and reconciliation.
-4. Implement in small testable increments: permissions, snapshots, validations, reconciliation, audit, idempotency.
-5. Add integration tests covering CACI/qualification edge cases, duplicate registration, cancellation, manual DP changes, concurrent initialization, multi-day outings, and offline reconnection.
+## Implementation priorities actuelles
+1. Définir l'entité adhérent et ses validations minimales.
+2. Implémenter les cas d'usage de liste, recherche, création et modification.
+3. Ajouter l'archivage et la réactivation sans suppression physique.
+4. Construire l'interface de liste et de fiche avec des données fictives.
+5. Ajouter les tests du domaine, de l'API et de la persistance.
+6. Traiter ensuite l'authentification et les permissions avant toute exposition
+   publique.
+
+Les anciennes priorités liées à la feuille de sécurité et à l'issue #13 sont
+conservées comme contexte produit futur, pas comme objectif du prochain
+développement.
 
 ## Caution on earlier artifacts
 Previous chat mentioned downloadable starter/documentation/issues ZIPs but their creation was not verified in that conversation. Do not treat those archives as existing or as authoritative without checking files.

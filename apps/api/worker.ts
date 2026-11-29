@@ -1,5 +1,9 @@
 import pg from "pg";
 import { createApi } from "./http.ts";
+import { members } from "../../packages/application/members.ts";
+import { commissions } from "../../packages/application/commissions.ts";
+import { postgresMemberStore } from "../../packages/persistence-postgres/member-store.ts";
+import { postgresCommissionStore } from "../../packages/persistence-postgres/commission-store.ts";
 import { authenticateWith, createSafetyService } from "./service.ts";
 
 type Hyperdrive = { connectionString: string };
@@ -26,7 +30,9 @@ export default {
     connection.searchParams.set("options", `-c search_path=\"${env.PREVIEW_SCHEMA}\",public`);
     const pool = new pg.Pool({ connectionString: connection.toString(), max: 2 });
     const service = createSafetyService(pool, data => digest(env.SAFETY_SIGNING_KEY, data));
-    const api = createApi(service, authenticateWith(pool), env.WEB_ORIGIN);
+    const memberService = members(postgresMemberStore(pool), () => new Date().toISOString(), () => crypto.randomUUID());
+    const commissionService = commissions(postgresCommissionStore(pool), () => new Date().toISOString(), () => crypto.randomUUID());
+    const api = createApi(service, authenticateWith(pool), env.WEB_ORIGIN, memberService, commissionService);
     return api.fetch(request, env);
   },
 };
