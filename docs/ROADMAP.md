@@ -2,13 +2,13 @@
 
 ## Étape 1 — MVP : référentiel adhérents
 
-- [ ] Modèle de données des adhérents.
-- [ ] API de lecture, création et modification.
-- [ ] Archivage et réactivation.
-- [ ] Interface de liste, recherche et fiche.
-- [ ] Tests du domaine, de l'API et du parcours principal.
-- [ ] Données de démonstration exclusivement fictives.
-- [ ] Commissions et rattachement des adhérents avec rôle facultatif.
+- [x] Modèle de données des adhérents.
+- [x] API de lecture, création et modification.
+- [x] Archivage et réactivation.
+- [x] Interface de liste, recherche et fiche.
+- [x] Tests du domaine, de l'API et du parcours principal.
+- [x] Données de démonstration exclusivement fictives.
+- [x] Commissions et rattachement des adhérents avec rôle facultatif.
 
 L'accès est volontairement sans authentification pendant cette étape et doit
 rester limité à un environnement local ou de confiance.
@@ -25,6 +25,10 @@ rester limité à un environnement local ou de confiance.
 - [ ] Création de sorties et inscriptions.
 - [ ] Notifications et agenda partagé.
 - [ ] Réutilisation du référentiel adhérents.
+
+Un prototype technique de feuille de sécurité existe déjà, mais il sera
+rebranché sur cette étape après la création de l'API et de l'interface des
+sorties.
 
 ## Étape 4 — Sécurité, hors ligne et finances
 

@@ -1,7 +1,8 @@
 # Modèle de données du MVP
 
-Ce document décrit le modèle minimal du référentiel adhérents. Il ne constitue
-pas encore un schéma SQL définitif.
+Ce document décrit le modèle actuellement utilisé par le référentiel
+adhérents et les commissions. Les modèles de sorties et d'inscriptions sont
+encore des fondations techniques du prototype de feuille de sécurité.
 
 ## Adhérent
 
@@ -33,7 +34,12 @@ relèveront d'un futur modèle de formation.
 
 ## Évolutions prévues
 
-Les sorties, inscriptions, utilisateurs, permissions, audit, formations,
-feuilles de sécurité et comptes financiers seront ajoutés dans des modèles
-séparés. Ils pourront référencer `member.id` sans recopier l'identité comme
-source de vérité.
+Les sorties et inscriptions doivent être ajoutées comme modèles métier
+complets, en réutilisant `member.id` sans recopier l'identité comme source de
+vérité. Les utilisateurs, permissions, audit, formations et comptes financiers
+resteront des modèles séparés.
+
+Le schéma contient déjà des tables techniques pour `outing`,
+`outing_registration`, `safety_sheet`, `safety_participant` et les snapshots.
+Elles servent au prototype de feuille de sécurité et ne constituent pas
+encore l'API de gestion des sorties.

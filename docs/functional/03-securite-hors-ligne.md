@@ -1,4 +1,11 @@
-# Feuille de sécurité, palanquées et mode hors ligne
+# Prototype de feuille de sécurité, palanquées et mode hors ligne
+
+> Le domaine, l'API et le stockage de la feuille de sécurité sont présents
+> comme prototype technique. La gestion des sorties et des inscriptions n'étant
+> pas encore implémentée, ce parcours dépend actuellement de données préparées
+> en base ou par le script de démonstration. Les exigences ci-dessous décrivent
+> la cible fonctionnelle et ne constituent pas une liste de fonctionnalités
+> toutes livrées.
 
 ## Initialisation
 

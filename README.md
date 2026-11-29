@@ -3,17 +3,21 @@
 [Dépôt GitHub](https://github.com/arnou/ya-plouf)
 
 Application open source **AGPL-3.0-only** de gestion de clubs de plongée. Le
-premier objectif est un référentiel simple pour gérer la liste des adhérents.
+premier objectif est un référentiel simple pour gérer la liste des adhérents
+et leurs commissions.
 
 ## Périmètre actuel
 
 Le MVP couvre la création, la consultation, la recherche, la modification,
-l'archivage et la réactivation des fiches adhérents. L'authentification est
-reportée : l'application ne doit donc être utilisée que localement ou sur un
-réseau de confiance.
+l'archivage et la réactivation des fiches adhérents, ainsi que la création des
+commissions et le rattachement des adhérents avec un rôle facultatif.
+L'authentification est reportée : l'application ne doit donc être utilisée que
+localement ou sur un réseau de confiance.
 
-Les sorties, la feuille de sécurité, le mode hors ligne, les formations et les
-finances sont documentés comme évolutions futures.
+La gestion des sorties et des inscriptions est la prochaine étape. Une feuille
+de sécurité existe comme prototype technique accessible sur `/securite`, mais
+elle n'est pas encore reliée à une interface de gestion des sorties. Le mode
+hors ligne, les formations et les finances restent à construire.
 
 ## Essayer le parcours avec des données fictives
 
@@ -25,8 +29,9 @@ docker compose exec app npm run demo
 ```
 
 Le parcours de démonstration de la feuille de sécurité existant dans le dépôt
-est conservé comme prototype technique. Il ne représente pas le MVP actuel et
-ne doit pas être pris comme le parcours produit de référence.
+est conservé comme prototype technique. Il nécessite des sorties et des
+inscriptions préalablement créées et ne représente pas encore le parcours
+produit de gestion des sorties.
 
 Utiliser uniquement des données fictives avec ce socle local.
 
@@ -49,6 +54,7 @@ Le domaine TypeScript contient les règles métier. Les cas d’usage s’appuie
 
 - [Cahier des charges](docs/README.md)
 - [Gestion des adhérents](docs/functional/02-gestion-adherents.md)
+- [Commissions](docs/functional/03-commissions.md)
 - [Architecture cible](docs/architecture/README.md)
 - [Previews Cloudflare par pull request](docs/deployment/cloudflare-preview.md)
 - [Parcours de préparation de la feuille de sécurité](docs/functional/03-securite-hors-ligne.md)

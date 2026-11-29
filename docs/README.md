@@ -1,8 +1,9 @@
 # Documentation du projet
 
-La documentation décrit d'abord le MVP actuellement visé : la gestion d'une
-liste d'adhérents. Les sorties, la feuille de sécurité, les finances et
-l'authentification restent des étapes ultérieures.
+La documentation décrit le MVP livré : la gestion des adhérents et des
+commissions. La gestion des sorties et des inscriptions constitue la prochaine
+étape. La feuille de sécurité existe comme prototype technique, tandis que le
+mode hors ligne, les finances et l'authentification restent à construire.
 
 ## Lire dans cet ordre
 
@@ -12,12 +13,14 @@ l'authentification restent des étapes ultérieures.
 4. [Critères d'acceptation](functional/06-criteres-acceptation.md)
 5. [Architecture](architecture/README.md)
 6. [Modèle de données](architecture/modele-donnees.md)
-7. [Feuille de route](ROADMAP.md)
-8. [Décisions ouvertes](DECISIONS_OUVERTES.md)
+7. [Feuille de sécurité prototype](functional/03-securite-hors-ligne.md)
+8. [Feuille de route](ROADMAP.md)
+9. [Décisions ouvertes](DECISIONS_OUVERTES.md)
 
-Les documents fonctionnels sur les sorties, la sécurité hors ligne, les
-formations et les finances décrivent des évolutions futures. Ils ne font pas
-partie du MVP et ne doivent pas être utilisés pour élargir son implémentation.
+Les documents fonctionnels sur les sorties, les formations et les finances
+décrivent des évolutions futures. Le document sur la sécurité décrit le
+prototype existant et les exigences cibles ; il ne signifie pas que toutes ces
+exigences sont déjà implémentées.
 
 ## Convention
 

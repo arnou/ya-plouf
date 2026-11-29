@@ -22,8 +22,10 @@ packages/contracts/             # schémas d'entrée et de sortie
 packages/persistence-postgres/  # adaptateur PostgreSQL
 ```
 
-Les modules de sorties, de feuille de sécurité, d'offline et de finances sont
-reportés. Ils ne doivent pas imposer leur complexité au premier parcours.
+Le référentiel adhérents et les commissions sont implémentés. La feuille de
+sécurité possède un domaine, des cas d'usage et un adaptateur PostgreSQL, mais
+reste un prototype. La gestion des sorties et des inscriptions doit être
+ajoutée avant de constituer un parcours produit complet.
 
 ## API du MVP
 
@@ -34,7 +36,22 @@ reportés. Ils ne doivent pas imposer leur complexité au premier parcours.
 - `POST /api/members/:id/archive`
 - `POST /api/members/:id/restore`
 
-Les contrats d'erreur et la validation doivent être partagés entre l'API et
+Commissions :
+
+- `GET /api/commissions`
+- `POST /api/commissions`
+- `GET /api/commissions/:id`
+- `PATCH /api/commissions/:id`
+- `POST /api/commissions/:id/members`
+- `DELETE /api/commissions/:id/members/:memberId`
+
+Prototype feuille de sécurité :
+
+- `GET /api/sorties/:outingId/feuille-securite`
+- `GET /api/sorties/:outingId/feuille-securite/adherents`
+- `POST /api/sorties/:outingId/feuille-securite`
+
+Les contrats d'erreur et la validation sont partagés entre l'API et
 l'interface. Les opérations d'écriture doivent être testables sans démarrer
 l'interface.
 
