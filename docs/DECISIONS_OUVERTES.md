@@ -1,18 +1,24 @@
 # Décisions ouvertes
 
-## MVP adhérents
+## Décisions prises pour le MVP adhérents
 
-- [ ] Liste exacte des niveaux et qualifications proposés par le club, ou
-  simple saisie libre.
-- [ ] Format d'affichage et de validation de l'adresse électronique.
-- [ ] Champs de coordonnées supplémentaires réellement nécessaires.
-- [ ] Politique de conservation et d'effacement des fiches archivées.
+- [x] Liste contrôlée des niveaux et qualifications FFESSM proposées par
+  l'application.
+- [x] Les compétences RIFAP/ANTEOR, Nitrox/Nitrox confirmé et E1/E2/MF1/MF2
+  sont exclusives par groupe.
+- [x] Les coordonnées du MVP sont l'adresse électronique et le téléphone.
+- [x] Les fiches archivées sont conservées et réactivables ; aucune suppression
+  définitive n'est proposée dans le MVP.
+
+## À préciser dans le MVP
+
+- [ ] Format d'affichage et validation détaillée de l'adresse électronique.
 
 ## Après le MVP
 
 - [ ] Authentification, sessions, rôles et permissions.
 - [ ] Règles de validité du CACI selon le contexte applicable.
-- [ ] Sorties, inscriptions et feuille de sécurité.
+- [ ] Sorties, inscriptions et intégration de la feuille de sécurité prototype.
 - [ ] Mode hors ligne réservé au DP.
 - [ ] Formations, crédits et finances.
 - [ ] Courriels et agenda partagé.
