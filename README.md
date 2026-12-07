@@ -3,8 +3,7 @@
 [Dépôt GitHub](https://github.com/arnou/ya-plouf)
 
 Application open source **AGPL-3.0-only** de gestion de clubs de plongée. Le
-premier objectif est un référentiel simple pour gérer la liste des adhérents
-et leurs commissions.
+premier objectif est un référentiel simple pour gérer la liste des adhérents.
 
 ## Périmètre actuel
 
@@ -63,3 +62,4 @@ Le domaine TypeScript contient les règles métier. Les cas d’usage s’appuie
 - [Décisions ouvertes](docs/DECISIONS_OUVERTES.md)
 - [Feuille de route](docs/ROADMAP.md)
 - [Licence AGPL-3.0-only](LICENSE)
+  
