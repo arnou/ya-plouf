@@ -248,7 +248,8 @@ export function createApi(
     const token = c.req.param("token");
     const outing = await outingService?.getByRegistrationToken?.(token);
     if (!outing) return c.json({ error: "not_found" }, 404);
-    return c.json({ outing, form: await registrationService.form(outing.id), registrations: await registrationService.list(outing.id), memberId: identity.id });
+    const appSettings = await settingsService?.get();
+    return c.json({ outing, form: await registrationService.form(outing.id), registrations: await registrationService.list(outing.id), memberId: identity.id, wetsuitSizes: appSettings?.wetsuitSizes ?? [] });
   });
   api.post("/api/inscriptions/:token", bodyLimit({ maxSize: 16_384, onError: c => c.json({ error: "invalid_request" }, 413) }), async c => {
     if (!registrationService || !sessionAuth) return c.json({ error: "not_available" }, 503);
