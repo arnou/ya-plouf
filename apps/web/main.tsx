@@ -505,7 +505,6 @@ function OutingPage() {
 }
 
 const blockLabels: Record<string, string> = { blocks: "Blocs", regulator: "Détendeur club", stab: "Gilet stabilisateur", wetsuit: "Combinaison", travel: "Voyage", carpoolSeats: "Places de covoiturage" };
-const answerLabels: Record<string, string> = { blocks: "Bloc", regulator: "Détendeur club", stab: "Stab", wetsuit: "Combinaison", travel: "Voyage", carpoolSeats: "Places covoiturage" };
 function RegistrationFormEditor({ outing }: { outing: Outing }) {
   const [form, setForm] = useState<RegistrationForm | null>(null);
   const [message, setMessage] = useState("");
