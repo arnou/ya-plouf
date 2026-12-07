@@ -48,12 +48,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Réinitialiser le schéma de preview de la PR
+        run: npm run preview:database -- cleanup ${{ github.event.pull_request.number }}
       - name: Provisionner le schéma PostgreSQL de la PR
         run: npm run preview:database -- provision ${{ github.event.pull_request.number }}
-      - name: Charger les données fictives
-        run: npm run demo
-        env:
-          PREVIEW_SCHEMA: preview_pr_${{ github.event.pull_request.number }}
       - name: Vérifier l’idempotence et l’isolation PostgreSQL
         run: npm test
         env:
