@@ -515,7 +515,7 @@ function RegistrationFormEditor({ outing }: { outing: Outing }) {
     catch { setMessage("Enregistrement indisponible."); }
   }
   function updateWetsuitSizes(value: string) {
-    setForm({ ...form, options: { ...form.options, wetsuit: value.split("\n").map(size => size.trim()).filter(Boolean) } });
+    setForm(current => current ? { ...current, options: { ...current.options, wetsuit: value.split("\n").map(size => size.trim()).filter(Boolean) } } : current);
   }
   return <section className="member-form"><h2>Formulaire d’inscription</h2><p>Les informations d’identité, de niveau et de CACI sont reprises depuis la fiche adhérent.</p>
     {form.blocks.map(block => <label className="checkbox" key={block}><input type="checkbox" checked onChange={() => setForm({ ...form, blocks: form.blocks.filter(value => value !== block) })} /> {blockLabels[block]}</label>)}
