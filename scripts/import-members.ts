@@ -5,7 +5,6 @@ const DEFAULT_FILE = "../membres-2026-10.csv";
 const DEFAULT_API = "http://127.0.0.1:3000";
 const DEFAULT_PHOTOS = "../photos-extrait/photos";
 const DEFAULT_CACI = "1900-01-01";
-const LEVELS = ["Débutant", "N1", "PE40", "PA20", "N2", "PE60", "PA40", "N3", "N4-GP", "N5-DP"] as const;
 const TEACHING_LEVELS = ["E1", "E2", "MF1", "MF2"] as const;
 const COMPETENCIES = ["RIFAP", "ANTEOR", "Nitrox", "Nitrox confirmé", "Permis BE", "Permis côtier", "Permis hauturier"] as const;
 
