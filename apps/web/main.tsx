@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import type { ChangeEvent, CSSProperties, FormEvent, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Action, SafetyView } from "../../packages/application/safety-sheets.ts";
 import { defaultCaciValidUntil, FFESSM_LEVELS, isValidCalendarDate, MEMBER_COMPETENCIES, TEACHING_LEVELS } from "../../packages/domain/member.ts";
@@ -555,8 +555,33 @@ function RegistrationPage({ token }: { token: string }) {
 
 function AppIcon() {
   const [icon, setIcon] = useState<string | null>(null);
+  const [burst, setBurst] = useState<{ id: number; icon: string | null } | null>(null);
   useEffect(() => { void fetch(`${apiBaseUrl}/api/settings/icon`).then(response => response.json() as Promise<{ appIconData: string | null }>).then(settings => setIcon(settings.appIconData)).catch(() => undefined); }, []);
-  return <a className="app-icon" href="/" aria-label="Accueil">{icon ? <img src={icon} alt="" /> : <span aria-hidden="true">YP</span>}</a>;
+
+  function celebrate() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setBurst(previous => ({ id: (previous?.id ?? 0) + 1, icon }));
+  }
+
+  return <>
+    <button className="app-icon" type="button" aria-label="Lancer des confettis" onClick={celebrate}>
+      {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">YP</span>}
+    </button>
+    {burst && <div className="logo-confetti" key={burst.id} aria-hidden="true" onAnimationEnd={() => setBurst(null)}>
+      {Array.from({ length: 18 }, (_, index) => {
+        const angle = (index / 17) * Math.PI / 2;
+        const distance = 5 + (index % 4) * 2;
+        const style = {
+          "--x": `${Math.cos(angle) * distance}rem`,
+          "--y": `${Math.sin(angle) * distance}rem`,
+          "--spin": `${(index % 2 ? 1 : -1) * (120 + index * 19)}deg`,
+        } as CSSProperties;
+        return <span className="logo-confetti-piece" key={index} style={style}>
+          {burst.icon ? <img src={burst.icon} alt="" /> : "YP"}
+        </span>;
+      })}
+    </div>}
+  </>;
 }
 
 function SettingsPage() {
@@ -837,7 +862,7 @@ function SafetyApp() {
   }
 
   return <><AppIcon /><main>
-    <header><h1>Feuille de sécurité</h1></header>
+    <header><nav className="safety-navigation"><a href="/">Adhérents</a></nav><h1>Feuille de sécurité</h1></header>
     {session ? <SheetPage access={session.access} initial={session.view} disconnect={() => setSession(null)} />
       : <form onSubmit={connect}>
         <label>Identifiant de la sortie<input name="outing" autoComplete="off" required /></label>
