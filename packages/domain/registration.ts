@@ -1,4 +1,4 @@
-export const REGISTRATION_BLOCKS = ["blocks", "regulator", "stab", "travel", "carpoolSeats"] as const;
+export const REGISTRATION_BLOCKS = ["blocks", "regulator", "stab", "wetsuit", "travel", "carpoolSeats"] as const;
 export type RegistrationBlock = typeof REGISTRATION_BLOCKS[number];
 
 export type RegistrationForm = {
@@ -8,6 +8,7 @@ export type RegistrationForm = {
     blocks: string[];
     regulator: string[];
     stab: string[];
+    wetsuit: string[];
     travel: string[];
     carpoolSeats: string[];
   };
@@ -20,6 +21,7 @@ export const defaultRegistrationForm: RegistrationForm = {
     blocks: ["12 litres", "15 litres"],
     regulator: ["Oui", "Non"],
     stab: ["Non", "XS", "S", "M", "M/L", "L", "XL"],
+    wetsuit: ["Homme S", "Homme M", "Homme L", "Homme XL", "Femme S", "Femme M", "Femme L", "Femme XL"],
     travel: ["Camion du club", "Par mes propres moyens", "Je peux covoiturer", "Je souhaite bénéficier d’un covoiturage", "À définir"],
     carpoolSeats: ["1", "2", "3", "4"],
   },

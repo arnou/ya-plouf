@@ -27,6 +27,7 @@ li > button { display: block; margin-top: .5rem; }
 .registration-table thead th { background: #edf5f7; white-space: nowrap; }
 .registration-table tbody tr:last-child th, .registration-table tbody tr:last-child td { border-bottom: 0; }
 .registration-warning { display: block; color: #b42318; font-weight: 600; min-width: 12rem; }
+.registration-comment { white-space: pre-wrap; min-width: 14rem; max-width: 24rem; }
 details { margin: .75rem 0; }
 summary { cursor: pointer; }
 details form { margin-top: 1rem; }

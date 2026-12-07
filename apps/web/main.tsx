@@ -83,7 +83,7 @@ const labelImages: Record<string, string> = {
   "Permis BE": "PerBE.png", "Permis côtier": "PerBato.png",
 };
 function MemberLabels({ member }: { member: Pick<MemberRecord, "heldLevel" | "teachingLevel" | "qualifications"> }) {
-  const values = [member.heldLevel, member.teachingLevel, ...member.qualifications].filter((value): value is string => Boolean(value));
+  const values = [member.teachingLevel ? null : member.heldLevel, member.teachingLevel, ...member.qualifications].filter((value): value is string => Boolean(value));
   return <span className="member-labels">{values.map(value => labelImages[value] ? <img key={value} src={`/icones/${labelImages[value]}`} alt={value} title={value} /> : <span className="member-label-text" key={value}>{value}</span>)}</span>;
 }
 
@@ -504,8 +504,8 @@ function OutingPage() {
     </div></main>;
 }
 
-const blockLabels: Record<string, string> = { blocks: "Blocs", regulator: "Détendeur club", stab: "Gilet stabilisateur", travel: "Voyage", carpoolSeats: "Places de covoiturage" };
-const answerLabels: Record<string, string> = { blocks: "Bloc", regulator: "Détendeur club", stab: "Gilet stabilisateur", travel: "Voyage", carpoolSeats: "Places de covoiturage" };
+const blockLabels: Record<string, string> = { blocks: "Blocs", regulator: "Détendeur club", stab: "Gilet stabilisateur", wetsuit: "Combinaison", travel: "Voyage", carpoolSeats: "Places de covoiturage" };
+const answerLabels: Record<string, string> = { blocks: "Bloc", regulator: "Détendeur club", stab: "Stab", wetsuit: "Combinaison", travel: "Voyage", carpoolSeats: "Places covoiturage" };
 function RegistrationFormEditor({ outing }: { outing: Outing }) {
   const [form, setForm] = useState<RegistrationForm | null>(null);
   const [message, setMessage] = useState("");
@@ -515,10 +515,14 @@ function RegistrationFormEditor({ outing }: { outing: Outing }) {
     try { setForm(await memberRequest<RegistrationForm>(`/api/sorties/${outing.id}/formulaire`, { method: "PATCH", body: JSON.stringify(form) })); setMessage("Formulaire enregistré."); }
     catch { setMessage("Enregistrement indisponible."); }
   }
+  function updateWetsuitSizes(value: string) {
+    setForm({ ...form, options: { ...form.options, wetsuit: value.split("\n").map(size => size.trim()).filter(Boolean) } });
+  }
   return <section className="member-form"><h2>Formulaire d’inscription</h2><p>Les informations d’identité, de niveau et de CACI sont reprises depuis la fiche adhérent.</p>
     {form.blocks.map(block => <label className="checkbox" key={block}><input type="checkbox" checked onChange={() => setForm({ ...form, blocks: form.blocks.filter(value => value !== block) })} /> {blockLabels[block]}</label>)}
     {Object.keys(blockLabels).filter(block => !form.blocks.includes(block as never)).map(block => <label className="checkbox" key={block}><input type="checkbox" onChange={() => setForm({ ...form, blocks: [...form.blocks, block as never] })} /> {blockLabels[block]}</label>)}
-    <button onClick={() => void save()}>Enregistrer les blocs</button>{message && <p role="status">{message}</p>}
+    <label>Tailles de combinaison (une taille par ligne)<textarea value={(form.options.wetsuit ?? []).join("\n")} onChange={event => updateWetsuitSizes(event.target.value)} rows={6} placeholder={"Homme S\nHomme L\nHomme XL\nFemme S"} /></label>
+    <button onClick={() => void save()}>Enregistrer les options</button>{message && <p role="status">{message}</p>}
   </section>;
 }
 
@@ -541,10 +545,12 @@ function RegistrationPage({ token }: { token: string }) {
       {data.form.blocks.includes("blocks") && <label>Bloc<select value={answers.blocks ?? ""} onChange={event => setAnswers({ ...answers, blocks: event.target.value })}><option value="">Pas de préférence</option>{data.form.options.blocks.map(value => <option key={value}>{value}</option>)}</select></label>}
       {data.form.blocks.includes("regulator") && <label>Détendeur club<select value={answers.regulator ?? ""} onChange={event => setAnswers({ ...answers, regulator: event.target.value })}><option value="">Sélectionner</option>{data.form.options.regulator.map(value => <option key={value}>{value}</option>)}</select></label>}
       {data.form.blocks.includes("stab") && <label>Gilet stabilisateur<select value={answers.stab ?? ""} onChange={event => setAnswers({ ...answers, stab: event.target.value })}><option value="">Sélectionner</option>{data.form.options.stab.map(value => <option key={value}>{value}</option>)}</select></label>}
+      {data.form.blocks.includes("wetsuit") && <label>Combinaison<select value={answers.wetsuit ?? ""} onChange={event => setAnswers({ ...answers, wetsuit: event.target.value })}><option value="">Aucune</option>{(data.form.options.wetsuit ?? []).map(value => <option key={value}>{value}</option>)}</select></label>}
       {data.form.blocks.includes("travel") && <label>Voyage<select value={answers.travel ?? ""} onChange={event => setAnswers({ ...answers, travel: event.target.value })}><option value="">Sélectionner</option>{data.form.options.travel.map(value => <option key={value}>{value}</option>)}</select></label>}
       {data.form.blocks.includes("carpoolSeats") && <label>Places de covoiturage disponibles<select value={answers.carpoolSeats ?? ""} onChange={event => setAnswers({ ...answers, carpoolSeats: event.target.value })}><option value="">Aucune</option>{data.form.options.carpoolSeats.map(value => <option key={value}>{value}</option>)}</select></label>}
+      <label>Commentaire<textarea value={answers.comment ?? ""} onChange={event => setAnswers({ ...answers, comment: event.target.value })} maxLength={2_000} rows={4} placeholder="Précision pour l’organisateur…" /></label>
       <button>Valider mon inscription</button>{message && <p role="status">{message}</p>}
-    </form><section><h2>Personnes inscrites</h2>{data.registrations.length === 0 ? <p>Aucune inscription.</p> : <div className="table-scroll"><table className="registration-table"><thead><tr><th>Personne</th><th>Statut</th><th>Bloc</th><th>Détendeur</th><th>Stab</th><th>Voyage</th><th>Places covoiturage</th><th>CACI</th></tr></thead><tbody>{data.registrations.map(registration => <tr key={registration.id}><th scope="row">{registration.firstName} {registration.lastName}</th><td>{registration.status === "confirmed" ? "Confirmé" : registration.status === "waitlisted" ? "Liste d’attente" : "Annulé"}</td><td>{registration.answers.blocks || "—"}</td><td>{registration.answers.regulator || "—"}</td><td>{registration.answers.stab || "—"}</td><td>{registration.answers.travel || "—"}</td><td>{registration.answers.carpoolSeats || "—"}</td><td>{warning(registration).map(value => <span className="registration-warning" key={value}>{value}</span>)}{warning(registration).length === 0 ? "OK" : null}</td></tr>)}</tbody></table></div>}</section>
+    </form><section><h2>Personnes inscrites</h2>{data.registrations.length === 0 ? <p>Aucune inscription.</p> : <div className="table-scroll"><table className="registration-table"><thead><tr><th>Personne</th><th>Statut</th><th>Bloc</th><th>Détendeur</th><th>Stab</th><th>Combinaison</th><th>Voyage</th><th>Places covoiturage</th><th>Commentaire</th><th>CACI</th></tr></thead><tbody>{data.registrations.map(registration => <tr key={registration.id}><th scope="row">{registration.firstName} {registration.lastName}</th><td>{registration.status === "confirmed" ? "Confirmé" : registration.status === "waitlisted" ? "Liste d’attente" : "Annulé"}</td><td>{registration.answers.blocks || "—"}</td><td>{registration.answers.regulator || "—"}</td><td>{registration.answers.stab || "—"}</td><td>{registration.answers.wetsuit || "—"}</td><td>{registration.answers.travel || "—"}</td><td>{registration.answers.carpoolSeats || "—"}</td><td className="registration-comment">{registration.answers.comment || "—"}</td><td>{warning(registration).map(value => <span className="registration-warning" key={value}>{value}</span>)}{warning(registration).length === 0 ? "OK" : null}</td></tr>)}</tbody></table></div>}</section>
   </main>;
 }
 

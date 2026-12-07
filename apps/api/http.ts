@@ -257,8 +257,10 @@ export function createApi(
     const outing = await outingService?.getByRegistrationToken?.(token);
     if (!identity || !outing) return c.json({ error: "not_found" }, 404);
     const body = await c.req.json().catch(() => null) as { answers?: unknown } | null;
-    if (!body || !body.answers || typeof body.answers !== "object") return c.json({ error: "invalid_request" }, 400);
-    return c.json(await registrationService.register(outing.id, identity.id, body.answers as Record<string, string>), 201);
+    if (!body || !body.answers || typeof body.answers !== "object" || Array.isArray(body.answers)) return c.json({ error: "invalid_request" }, 400);
+    const answers = body.answers as Record<string, unknown>;
+    if (Object.values(answers).some(value => typeof value !== "string") || (typeof answers.comment === "string" && answers.comment.length > 2_000)) return c.json({ error: "invalid_request" }, 400);
+    return c.json(await registrationService.register(outing.id, identity.id, answers as Record<string, string>), 201);
   });
 
   api.get("/api/commissions", async c => {
