@@ -1,9 +1,9 @@
 # Documentation du projet
 
 La documentation décrit le MVP livré : la gestion des adhérents et des
-commissions. La gestion des sorties et des inscriptions constitue la prochaine
-étape. La feuille de sécurité existe comme prototype technique, tandis que le
-mode hors ligne, les finances et l'authentification restent à construire.
+commissions. Une première gestion des sorties est également disponible ; les
+inscriptions constituent la prochaine étape. Une connexion simple par e-mail
+est disponible, mais les permissions avancées restent à construire.
 
 ## Lire dans cet ordre
 

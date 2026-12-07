@@ -8,7 +8,7 @@ export type Action =
   | { kind: "remove" | "restore"; participantId: string }
   | { kind: "import"; registrationId: string }
   | { kind: "link"; participantId: string; registrationId: string }
-  | { kind: "refresh"; participantId: string; registrationId: string; field: "heldLevel" | "qualifications" | "lastCaci" };
+  | { kind: "refresh"; participantId: string; registrationId: string; field: "heldLevel" | "qualifications" | "lastCaci" | "caciValidUntil" | "caciValidatedAt" };
 
 export type Result = { revision: number };
 

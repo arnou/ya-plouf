@@ -4,7 +4,7 @@ import { canPrepare, differences, profileChanges, warnings } from "../packages/d
 import type { Candidate, Participant, Profile } from "../packages/domain/safety-sheet.ts";
 
 const profile: Profile = {
-  firstName: "Camille", lastName: "Exemple", heldLevel: "N2", qualifications: ["PA20", "PE40"], lastCaci: null,
+  firstName: "Camille", lastName: "Exemple", heldLevel: "N2", qualifications: ["PA20", "PE40"], lastCaci: null, caciValidUntil: null, caciValidatedAt: null,
 };
 
 test("signale le CACI sans déduire une durée de validité", () => {
@@ -13,6 +13,8 @@ test("signale le CACI sans déduire une durée de validité", () => {
     "held_level_missing", "caci_after_outing",
   ]);
   assert.deepEqual(warnings({ ...profile, lastCaci: "2027-07-02" }, "2030-07-03"), ["caci_unverified"]);
+  assert.deepEqual(warnings({ ...profile, lastCaci: "2030-06-01", caciValidUntil: "2030-07-02" }, "2030-07-03"), ["caci_expired"]);
+  assert.deepEqual(warnings({ ...profile, lastCaci: "2030-06-01", caciValidUntil: "2030-07-02", caciValidatedAt: "2030-06-02T10:00:00Z" }, "2030-07-03"), ["caci_expired"]);
 });
 
 test("la préparation est accessible pendant que les inscriptions sont ouvertes", () => {

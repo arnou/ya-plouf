@@ -10,14 +10,16 @@ et leurs commissions.
 
 Le MVP couvre la création, la consultation, la recherche, la modification,
 l'archivage et la réactivation des fiches adhérents, ainsi que la création des
-commissions et le rattachement des adhérents avec un rôle facultatif.
-L'authentification est reportée : l'application ne doit donc être utilisée que
-localement ou sur un réseau de confiance.
+commissions et le rattachement des adhérents avec un rôle facultatif. Une
+connexion simple par adresse e-mail protège maintenant ces fonctions ; elle ne
+constitue pas encore une authentification adaptée à la production.
 
-La gestion des sorties et des inscriptions est la prochaine étape. Une feuille
-de sécurité existe comme prototype technique accessible sur `/securite`, mais
-elle n'est pas encore reliée à une interface de gestion des sorties. Le mode
-hors ligne, les formations et les finances restent à construire.
+Une première gestion des sorties est disponible sur `/sorties` : création,
+consultation, modification et suppression protégée. Les inscriptions restent
+à construire. Une feuille de sécurité existe comme prototype technique
+accessible sur `/securite`, mais elle n'est pas encore reliée à une gestion
+complète des sorties. Le mode hors ligne, les formations et les finances
+restent à construire.
 
 ## Essayer le parcours avec des données fictives
 

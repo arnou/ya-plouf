@@ -21,35 +21,48 @@ La recherche est insensible à la casse et ignore les espaces superflus.
 
 ### Créer et modifier une fiche
 
-Le prénom et le nom sont obligatoires. Les autres champs sont facultatifs :
+Le prénom, le nom et le niveau de plongée sont obligatoires. Les autres champs
+sont facultatifs :
 
 - adresse électronique ;
 - téléphone ;
-- niveau détenu ;
+- niveau de plongée détenu, obligatoire ;
+- niveau d'enseignement, parmi E1, E2, MF1 et MF2 ;
 - qualifications complémentaires ;
-- date du dernier CACI.
+- date du dernier CACI, obligatoire ;
+- date de fin de validité du CACI, calculée par défaut à un an moins un jour ;
+- observations CACI facultatives.
+
+Une pièce jointe CACI facultative peut être ajoutée au format PDF, JPEG, PNG,
+WebP ou GIF, dans la limite de 5 Mo, afin de permettre une validation
+ultérieure par un DP.
 
 La fiche peut également contenir une photo facultative. Le MVP accepte les
 formats JPEG, PNG, WebP et GIF, avec une limite de 5 Mo côté interface.
 
-Le niveau détenu est choisi parmi les niveaux et aptitudes FFESSM proposés par
-le club : Débutant, N1, PE40, N2, PE60, N3, N4-GP et N5-DP. Les compétences
+Le niveau détenu est obligatoire et choisi parmi les niveaux et aptitudes FFESSM proposés par
+le club : Débutant, N1, PE40, PA20, N2, PE60, PA40, N3, N4-GP et N5-DP. Les compétences
 complémentaires proposées sont :
 
 - RIFAP ;
 - ANTEOR ;
 - Nitrox ;
 - Nitrox confirmé ;
-- E1 ;
-- E2 ;
-- MF1 ;
-- MF2 ;
 - permis BE ;
 - permis côtier.
+- permis hauturier ;
 
 RIFAP et ANTEOR sont exclusifs. Nitrox et Nitrox confirmé sont également
-exclusifs. Une seule compétence d'encadrement parmi E1, E2, MF1 et MF2 peut
-être sélectionnée.
+exclusifs. Un seul niveau d'enseignement parmi E1, E2, MF1 et MF2 peut être
+sélectionné.
+
+La date du CACI est obligatoire. La date de fin de validité est préremplie par
+défaut mais peut être corrigée. Les observations sont facultatives.
+
+La liste des adhérents peut être triée par date de fin de validité du CACI.
+Les CACI expirés sont affichés en rouge et ceux qui expirent dans les 30 jours
+en orange. Un DP peut valider explicitement un CACI ; la validation est
+horodatée et affichée dans la fiche.
 
 La fiche peut être modifiée sans changer son identifiant. Une modification ne
 doit pas créer un doublon.
@@ -68,9 +81,10 @@ et la conformité.
 - Le niveau enregistré est le niveau détenu, jamais un niveau simplement
   préparé.
 - Une qualification complémentaire ne remplace pas le niveau détenu.
-- Une date de CACI est stockée comme information déclarée ; le MVP ne conclut
-  pas qu'un adhérent est apte à plonger et ne calcule pas de date d'expiration.
-  La date doit toutefois être une date calendaire réelle.
+- La date de CACI est stockée comme information déclarée ; une fin de validité
+  est proposée par défaut à un an moins un jour et reste corrigeable. Le MVP ne
+  conclut pas qu'un adhérent est apte à plonger. Les dates doivent être des
+  dates calendaires réelles.
 - Le niveau détenu doit appartenir à la liste proposée par l'application.
 - La photo est facultative et ne doit pas être utilisée pour déduire l'identité
   sans vérification humaine.
@@ -86,5 +100,9 @@ et la conformité.
 - `POST /api/members/:id/archive` — archivage ;
 - `POST /api/members/:id/restore` — réactivation.
 
-L'API ne comporte pas encore de contrôle d'authentification. Cette absence est
-temporaire et doit être visible dans la documentation de déploiement.
+L'API exige une session obtenue avec l'adresse e-mail d'un adhérent actif. Les
+sessions sont transmises par cookie HttpOnly. Cette connexion simple reste
+destinée à un environnement de confiance.
+
+Si la base est vide, `POST /api/auth/bootstrap` permet de créer le premier
+adhérent et d'ouvrir sa session. L'endpoint est ensuite refusé.

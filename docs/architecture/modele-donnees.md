@@ -11,9 +11,17 @@ L'entité `member` contient :
 - `id` : identifiant stable généré par l'application ;
 - `firstName` et `lastName` : identité obligatoire ;
 - `email` et `phone` : coordonnées facultatives ;
-- `heldLevel` : niveau détenu, facultatif ;
+- `heldLevel` : niveau de plongée détenu, obligatoire lors de la saisie ;
+- `teachingLevel` : niveau d'enseignement E1, E2, MF1 ou MF2, facultatif ;
 - `qualifications` : liste de qualifications complémentaires ;
-- `lastCaci` : date du dernier CACI, facultative ;
+- `lastCaci` : date du dernier CACI, obligatoire lors de la saisie ;
+- `caciValidUntil` : date de fin de validité, préremplie par défaut à un an
+  moins un jour après le CACI ;
+- `caciObservations` : observations facultatives ;
+- `caciAttachmentData` et `caciAttachmentName` : pièce jointe CACI facultative
+  et son nom d'origine ;
+- `caciValidatedAt` et `caciValidatedBy` : validation explicite par un DP et
+  son horodatage ; l'identité détaillée sera reliée à l'authentification future ;
 - `photoData` : photo facultative encodée par l'application ;
 - `status` : `active` ou `archived` ;
 - `createdAt` et `updatedAt` : dates techniques.

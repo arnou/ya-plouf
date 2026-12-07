@@ -39,7 +39,8 @@ Une fiche contient les informations utiles au référentiel :
 - adresse électronique et téléphone, facultatifs ;
 - niveau de plongée actuellement détenu, facultatif ;
 - qualifications complémentaires, facultatives ;
-- date du dernier CACI, facultative ;
+- date du dernier CACI, obligatoire ;
+- date de fin de validité et observations CACI facultatives ;
 - statut actif ou archivé.
 
 Le niveau détenu est le niveau déjà obtenu. Un niveau préparé dans le cadre
@@ -47,13 +48,17 @@ d'une future formation ne doit pas être enregistré comme niveau détenu.
 
 ## Accès provisoire
 
-Pour ce premier livrable, l'interface est accessible sans authentification et
-toute personne qui y accède peut gérer les adhérents. Cette décision est
-uniquement adaptée au développement ou à une installation locale de confiance.
-Elle ne constitue pas un modèle de sécurité pour une mise en production.
+L'interface demande l'adresse e-mail d'un adhérent actif. Une adresse inconnue
+ou une session déconnectée n'autorise aucun accès aux adhérents, commissions ou
+sorties. Cette connexion sans mot de passe est uniquement adaptée au
+développement ou à une installation locale de confiance.
 
-La gestion des comptes, de la connexion, des sessions et des permissions sera
-traitée dans une étape dédiée, avant toute exposition publique de l'application.
+Lorsque la base ne contient aucun adhérent, un parcours d'initialisation permet
+de créer le premier adhérent puis ouvre automatiquement sa session. Ce parcours
+est refusé dès qu'une fiche existe.
+
+Les rôles, permissions et une authentification robuste seront traités dans une
+étape dédiée, avant toute exposition publique de l'application.
 
 ## Prochaine étape : sorties et inscriptions
 
@@ -70,7 +75,7 @@ Les fonctionnalités suivantes sont reportées :
 - formations et crédits ;
 - tarifs, feuilles de frais et comptes financiers ;
 - courriels et agenda partagé ;
-- authentification, utilisateurs et rôles.
+- rôles, permissions et authentification robuste.
 
 Une feuille de sécurité technique est déjà disponible sur `/securite`. Elle
 reste un prototype dépendant de sorties et d'inscriptions préparées en base ou
@@ -82,5 +87,6 @@ par le script de démonstration.
 - **Niveau détenu** : niveau de plongée acquis et actuellement enregistré.
 - **Qualification complémentaire** : aptitude ou qualification en plus du niveau
   détenu, par exemple une qualification d'encadrant.
-- **CACI** : certificat médical d'absence de contre-indication. Le MVP stocke
-  uniquement sa date, sans interpréter sa validité.
+- **CACI** : certificat médical d'absence de contre-indication. Le MVP exige
+  sa date, propose une fin de validité par défaut et ne conclut pas à
+  l'aptitude à plonger.

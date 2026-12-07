@@ -1,5 +1,32 @@
 # Sorties, formulaires, invitations et calendrier
 
+## Formulaire d’inscription — première version
+
+Chaque sortie possède un lien d’inscription propre à la sortie. Le formulaire
+est réservé aux adhérents connectés ; leur identité, leur niveau et les
+informations CACI sont lus depuis leur fiche et ne sont pas ressaisis.
+
+Le responsable peut activer ou désactiver les blocs standard suivants :
+
+- blocs (12 ou 15 litres) ;
+- détendeur club ;
+- gilet stabilisateur ;
+- voyage ;
+- places de covoiturage.
+
+Une inscription par adhérent et par sortie est conservée. La capacité de la
+sortie détermine automatiquement le statut `confirmed` ou `waitlisted`. La
+liste des inscrits est visible depuis le formulaire. Les alertes CACI périmé à
+la date de la sortie et CACI non validé par un DP sont affichées sans bloquer
+l’inscription.
+
+## État d'implémentation
+
+La première gestion des sorties est disponible : menu dédié, création,
+consultation, modification et suppression d'une sortie qui ne possède encore
+aucune inscription ni feuille de sécurité. Les inscriptions, notifications et
+la synchronisation d'agenda restent à implémenter.
+
 ## Création et publication
 
 **Validé** : le responsable saisit date, horaires, lieu, point de rendez-vous, capacité, responsable et consignes ; il génère à partir de modèles cohérents :

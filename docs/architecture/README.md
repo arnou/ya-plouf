@@ -8,8 +8,8 @@
   dispersées dans les contrôleurs.
 - PostgreSQL est le stockage de référence du développement local.
 - L'interface React/Vite consomme l'API et reste remplaçable.
-- L'authentification sera ajoutée derrière un port dédié ; son absence actuelle
-  ne doit pas contaminer le domaine des adhérents.
+- La connexion par e-mail est portée par l'API ; les permissions avancées ne
+  doivent pas contaminer le domaine des adhérents.
 
 ## Structure utile maintenant
 
@@ -51,12 +51,25 @@ Prototype feuille de sécurité :
 - `GET /api/sorties/:outingId/feuille-securite/adherents`
 - `POST /api/sorties/:outingId/feuille-securite`
 
+Gestion des sorties :
+
+- `GET /api/sorties`
+- `POST /api/sorties`
+- `GET /api/sorties/:id`
+- `PATCH /api/sorties/:id`
+- `DELETE /api/sorties/:id` — refusé si des inscriptions ou une feuille de
+  sécurité existent déjà.
+
 Les contrats d'erreur et la validation sont partagés entre l'API et
 l'interface. Les opérations d'écriture doivent être testables sans démarrer
 l'interface.
 
+La connexion utilise `POST /api/auth/login`, `GET /api/auth/session` et
+`POST /api/auth/logout`. `POST /api/auth/bootstrap` est réservé à la toute
+première fiche lorsque la base est vide.
+
 ## Déploiement
 
-Docker Compose et PostgreSQL restent la cible locale. Comme l'authentification
-n'est pas encore disponible, ce déploiement est destiné au développement ou à
-un réseau de confiance uniquement.
+Docker Compose et PostgreSQL restent la cible locale. La connexion actuelle par
+e-mail sans mot de passe est destinée au développement ou à un réseau de
+confiance uniquement.

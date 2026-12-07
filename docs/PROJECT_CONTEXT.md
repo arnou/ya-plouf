@@ -23,15 +23,15 @@ réactiver une fiche adhérent. Une fiche contient l'identité, des coordonnées
 facultatives, le niveau détenu, les qualifications complémentaires et la date
 du dernier CACI. Les adhérents archivés restent conservés.
 
-L'authentification, les comptes, les permissions, les sorties et les
-inscriptions sont reportés. Une feuille de sécurité existe comme prototype
+Les permissions avancées, les sorties et les inscriptions sont reportées. Une
+connexion simple par adresse e-mail protège désormais le MVP. Une feuille de sécurité existe comme prototype
 technique, mais n'est pas encore reliée à une gestion complète des sorties. Le
-hors-ligne et les finances sont reportés. L'accès
-sans authentification est accepté uniquement pour le développement ou une
-installation locale de confiance.
+hors-ligne et les finances sont reportés. La connexion sans mot de passe est
+acceptée uniquement pour le développement ou une installation locale de
+confiance.
 
 ### Members
-Identity/contact details; currently held diving level; complementary qualifications; last CACI (medical fitness certificate) date. Never confuse held qualification with target qualification in training.
+Identity/contact details; currently held diving level; teaching level (E1/E2/MF1/MF2); complementary qualifications; last CACI (medical fitness certificate) date. Never confuse held qualification with target qualification in training.
 
 ### Commissions
 The MVP supports commission creation and update, member consultation, adding a
@@ -76,7 +76,7 @@ members, qualifications, outings, registrations, dives, dive_participants, train
 ## Implementation priorities actuelles
 1. Implémenter les sorties et les inscriptions en réutilisant `member.id`.
 2. Relier la feuille de sécurité prototype aux sorties gérées par l'application.
-3. Traiter ensuite l'authentification et les permissions avant toute
+3. Traiter ensuite les permissions et une authentification robuste avant toute
    exposition publique.
 
 La feuille de sécurité et l'issue #13 restent du contexte produit, mais le

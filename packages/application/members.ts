@@ -1,4 +1,4 @@
-import { normalizeMemberInput, validateMemberInput } from "../domain/member.ts";
+import { defaultCaciValidUntil, normalizeMemberInput, validateMemberInput } from "../domain/member.ts";
 import type { Member, MemberInput, MemberStatus } from "../domain/member.ts";
 
 export type MemberStore = {
@@ -7,6 +7,7 @@ export type MemberStore = {
   create(id: string, input: MemberInput, now: string): Promise<Member>;
   update(id: string, input: MemberInput, now: string): Promise<Member | null>;
   setStatus(id: string, status: MemberStatus, now: string): Promise<Member | null>;
+  validateCaci(id: string, now: string, validatedBy: string): Promise<Member | null>;
 };
 
 export class MemberError extends Error {
@@ -22,7 +23,7 @@ export function members(store: MemberStore, now: () => string, id: () => string)
   function checked(input: MemberInput): MemberInput {
     const normalized = normalizeMemberInput(input);
     if (validateMemberInput(normalized).length > 0) throw new MemberError("invalid_member");
-    return normalized;
+    return { ...normalized, caciValidUntil: normalized.caciValidUntil ?? defaultCaciValidUntil(normalized.lastCaci!) };
   }
 
   return {
@@ -45,6 +46,11 @@ export function members(store: MemberStore, now: () => string, id: () => string)
     },
     restore: async (memberId: string) => {
       const member = await store.setStatus(memberId, "active", now());
+      if (!member) throw new MemberError("not_found");
+      return member;
+    },
+    validateCaci: async (memberId: string, validatedBy: string) => {
+      const member = await store.validateCaci(memberId, now(), validatedBy);
       if (!member) throw new MemberError("not_found");
       return member;
     },

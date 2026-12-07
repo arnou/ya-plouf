@@ -19,6 +19,8 @@
     "dev:web": "vite apps/web",
     "migrate": "node --experimental-strip-types scripts/migrate.ts",
     "demo": "node --experimental-strip-types scripts/demo.ts",
+    "import:members": "node --experimental-strip-types scripts/import-members.ts",
+    "merge:members-csv": "node --experimental-strip-types scripts/merge-member-csv.ts",
     "preview:database": "node --experimental-strip-types scripts/preview-database.ts"
   },
   "dependencies": {

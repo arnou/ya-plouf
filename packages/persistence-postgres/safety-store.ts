@@ -10,10 +10,12 @@ function profile(row: Record<string, unknown>): Profile {
     heldLevel: row.held_level as string | null,
     qualifications: row.qualifications as string[],
     lastCaci: row.last_caci as string | null,
+    caciValidUntil: row.caci_valid_until as string | null,
+    caciValidatedAt: row.caci_validated_at as string | null,
   };
 }
 
-const profileFields = "m.first_name, m.last_name, m.held_level, m.qualifications, to_char(m.last_caci, 'YYYY-MM-DD') AS last_caci";
+const profileFields = "m.first_name, m.last_name, m.held_level, m.qualifications, to_char(m.last_caci, 'YYYY-MM-DD') AS last_caci, to_char(m.caci_valid_until, 'YYYY-MM-DD') AS caci_valid_until, m.caci_validated_at";
 
 export function postgresSafetyStore(pool: Pool): SafetyStore {
   return {

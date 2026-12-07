@@ -11,7 +11,7 @@ function store() {
       (includeArchived || member.status === "active") && (!query || `${member.firstName} ${member.lastName} ${member.email ?? ""}`.toLowerCase().includes(query.toLowerCase()))),
     get: async (id: string) => records.get(id) ?? null,
     create: async (id: string, input: MemberInput, now: string) => {
-      const member: Member = { ...input, id, status: "active", createdAt: now, updatedAt: now };
+      const member: Member = { ...input, caciAttachmentData: input.caciAttachmentData ?? null, caciAttachmentName: input.caciAttachmentName ?? null, caciValidatedAt: null, caciValidatedBy: null, id, status: "active", createdAt: now, updatedAt: now };
       records.set(id, member);
       return member;
     },
@@ -29,6 +29,13 @@ function store() {
       records.set(id, member);
       return member;
     },
+    validateCaci: async (id: string, now: string, validatedBy: string) => {
+      const current = records.get(id);
+      if (!current) return null;
+      const member = { ...current, caciValidatedAt: now, caciValidatedBy: validatedBy };
+      records.set(id, member);
+      return member;
+    },
   };
 }
 
@@ -36,9 +43,10 @@ test("crée, archive et réactive un adhérent sans changer son identifiant", as
   const repository = store();
   const service = members(repository, () => "2030-01-01T00:00:00.000Z", () => "member-1");
   const created = await service.create({
-    firstName: " Camille ", lastName: " Exemple ", email: null, phone: null, heldLevel: "N2", qualifications: [], lastCaci: null, photoData: null,
+    firstName: " Camille ", lastName: " Exemple ", email: null, phone: null, heldLevel: "N2", teachingLevel: "E1", qualifications: [], lastCaci: "2030-06-01", caciValidUntil: null, caciObservations: null, photoData: null,
   });
   assert.equal(created.id, "member-1");
+  assert.equal(created.caciValidUntil, "2031-05-31");
   assert.equal((await service.list(false)).length, 1);
   await service.archive(created.id);
   assert.equal((await service.list(false)).length, 0);
@@ -53,10 +61,10 @@ test("refuse une fiche sans prénom", async () => {
   let caught: unknown;
   try {
     await service.create({
-      firstName: " ", lastName: "Exemple", email: null, phone: null, heldLevel: null, qualifications: [], lastCaci: null, photoData: null,
+      firstName: " ", lastName: "Exemple", email: null, phone: null, heldLevel: null, teachingLevel: null, qualifications: [], lastCaci: "2030-06-01", caciValidUntil: null, caciObservations: null, photoData: null,
     });
   } catch (error) {
     caught = error;
   }
-  assert.equal((caught as { code: string }).code, "invalid_member");
+    assert.equal((caught as { code: string }).code, "invalid_member");
 });

@@ -7,6 +7,8 @@ export interface Profile {
   heldLevel: string | null;
   qualifications: string[];
   lastCaci: string | null;
+  caciValidUntil: string | null;
+  caciValidatedAt: string | null;
 }
 
 export interface Registration {
@@ -62,7 +64,10 @@ export function warnings(profile: Profile, startsOn: string) {
   if (!profile.heldLevel) alerts.push("held_level_missing");
   if (!profile.lastCaci) alerts.push("caci_missing");
   else if (profile.lastCaci > startsOn) alerts.push("caci_after_outing");
-  else alerts.push("caci_unverified");
+  else {
+    if (profile.caciValidUntil && profile.caciValidUntil < startsOn) alerts.push("caci_expired");
+    else if (!profile.caciValidatedAt) alerts.push("caci_unverified");
+  }
   return alerts;
 }
 
@@ -71,12 +76,14 @@ export function currentSnapshot(participant: Participant) {
 }
 
 export function profileChanges(before: Profile, after: Profile) {
-  const changes: Array<"heldLevel" | "qualifications" | "lastCaci"> = [];
+  const changes: Array<"heldLevel" | "qualifications" | "lastCaci" | "caciValidUntil" | "caciValidatedAt"> = [];
   if (before.heldLevel !== after.heldLevel) changes.push("heldLevel");
   if (JSON.stringify([...before.qualifications].sort()) !== JSON.stringify([...after.qualifications].sort())) {
     changes.push("qualifications");
   }
   if (before.lastCaci !== after.lastCaci) changes.push("lastCaci");
+  if (before.caciValidUntil !== after.caciValidUntil) changes.push("caciValidUntil");
+  if (before.caciValidatedAt !== after.caciValidatedAt) changes.push("caciValidatedAt");
   return changes;
 }
 

@@ -4,8 +4,9 @@
 
 - [x] Liste contrôlée des niveaux et qualifications FFESSM proposées par
   l'application.
-- [x] Les compétences RIFAP/ANTEOR, Nitrox/Nitrox confirmé et E1/E2/MF1/MF2
-  sont exclusives par groupe.
+- [x] Les compétences RIFAP/ANTEOR et Nitrox/Nitrox confirmé sont exclusives
+  par groupe ; le niveau d'enseignement est une valeur distincte et unique
+  parmi E1, E2, MF1 et MF2.
 - [x] Les coordonnées du MVP sont l'adresse électronique et le téléphone.
 - [x] Les fiches archivées sont conservées et réactivables ; aucune suppression
   définitive n'est proposée dans le MVP.
@@ -26,7 +27,9 @@
 ## Décisions prises pour repartir simplement
 
 - [x] Le premier objectif est le référentiel des adhérents.
-- [x] L'authentification est reportée et absente du MVP.
+- [x] Une connexion simple par e-mail protège le MVP ; elle reste insuffisante
+  pour une exposition en production.
 - [x] Les fiches archivées sont conservées et réactivables.
 - [x] Le niveau détenu est distinct d'un niveau en préparation.
-- [x] Le CACI est stocké comme date déclarée, sans calcul automatique de validité.
+- [x] La date du CACI est obligatoire ; sa fin de validité est préremplie à un
+  an moins un jour, sans conclure automatiquement à l'aptitude.

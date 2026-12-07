@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Action, SafetyView } from "../../packages/application/safety-sheets.ts";
-import { FFESSM_LEVELS, MEMBER_COMPETENCIES } from "../../packages/domain/member.ts";
+import { defaultCaciValidUntil, FFESSM_LEVELS, isValidCalendarDate, MEMBER_COMPETENCIES, TEACHING_LEVELS } from "../../packages/domain/member.ts";
 import type { Profile } from "../../packages/domain/safety-sheet.ts";
+import type { RegistrationForm, Registration } from "../../packages/domain/registration.ts";
+import type { AppSettings } from "../../packages/domain/settings.ts";
 import "./style.css";
 
 type Access = { outing: string; token: string };
@@ -13,8 +15,15 @@ type MemberRecord = Member & {
   email: string | null;
   phone: string | null;
   heldLevel: string | null;
+  teachingLevel: string | null;
   qualifications: string[];
   lastCaci: string | null;
+  caciValidUntil: string | null;
+  caciObservations: string | null;
+  caciAttachmentData: string | null;
+  caciAttachmentName: string | null;
+  caciValidatedAt: string | null;
+  caciValidatedBy: string | null;
   photoData: string | null;
   status: "active" | "archived";
   createdAt: string;
@@ -22,6 +31,8 @@ type MemberRecord = Member & {
 };
 type CommissionSummary = { id: string; name: string; description: string; memberCount: number; createdAt: string; updatedAt: string };
 type CommissionDetail = CommissionSummary & { members: Array<{ memberId: string; firstName: string; lastName: string; role: string; joinedAt: string }> };
+type Outing = { id: string; location: string; description: string | null; organizer: string | null; divingDirector: string | null; startsOn: string; meetingTime: string | null; diveTime: string | null; capacity: number | null; registrationDeadline: string | null; status: string; directorId: string; registrationToken: string };
+const outingStatuses = [["draft", "Brouillon"], ["published", "Publiée"], ["closed", "Inscriptions closes"], ["preparing", "Préparation"], ["in_progress", "En cours"], ["completed", "Terminée"], ["archived", "Archivée"], ["cancelled", "Annulée"]] as const;
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined ?? "").replace(/\/$/, "");
 
 const errors: Record<string, string> = {
@@ -43,12 +54,38 @@ const alerts: Record<string, string> = {
   held_level_missing: "Niveau détenu manquant",
   caci_missing: "CACI manquant",
   caci_after_outing: "CACI daté après le début de la sortie",
-  caci_unverified: "Validité du CACI à vérifier",
+  caci_unverified: "CACI non validé par un DP",
+  caci_expired: "CACI périmé à la date de la sortie",
 };
 
-const fields = { heldLevel: "Niveau détenu", qualifications: "Qualifications", lastCaci: "Dernier CACI" };
+const fields = { heldLevel: "Niveau de plongée", qualifications: "Compétences", lastCaci: "Dernier CACI", caciValidUntil: "Fin de validité du CACI", caciValidatedAt: "Validation du CACI" };
 const fullName = (profile: { firstName: string; lastName: string }) => `${profile.firstName} ${profile.lastName}`;
 const showValue = (value: string | string[] | null) => (Array.isArray(value) ? value.join(", ") : value) || "Non renseigné";
+const formatBrowserDate = (value: string | null) => value
+  ? new Intl.DateTimeFormat(undefined, { dateStyle: "short" }).format(new Date(`${value}T00:00:00`))
+  : "Non renseignée";
+type CaciState = "expired" | "soon" | "valid" | "unknown";
+function caciState(member: Pick<MemberRecord, "caciValidUntil">): CaciState {
+  if (!member.caciValidUntil) return "unknown";
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const expiry = new Date(`${member.caciValidUntil}T00:00:00`);
+  if (expiry < today) return "expired";
+  const soon = new Date(today);
+  soon.setDate(soon.getDate() + 30);
+  return expiry <= soon ? "soon" : "valid";
+}
+
+const labelImages: Record<string, string> = {
+  "Débutant": "Debutant.png", N1: "N1.png", PE40: "PE40.png", N2: "N2.png", PE60: "PE60.png", N3: "N3.png", "N4-GP": "N4.png", "N5-DP": "N5.png",
+  E1: "E1.png", E2: "E2.png", MF1: "E3.png", MF2: "E4.png",
+  RIFAP: "RIFAP.png", ANTEOR: "ANTEOR.png", Nitrox: "NxEl.png", "Nitrox confirmé": "NxCo.png",
+  "Permis BE": "PerBE.png", "Permis côtier": "PerBato.png",
+};
+function MemberLabels({ member }: { member: Pick<MemberRecord, "heldLevel" | "teachingLevel" | "qualifications"> }) {
+  const values = [member.heldLevel, member.teachingLevel, ...member.qualifications].filter((value): value is string => Boolean(value));
+  return <span className="member-labels">{values.map(value => labelImages[value] ? <img key={value} src={`/icones/${labelImages[value]}`} alt={value} title={value} /> : <span className="member-label-text" key={value}>{value}</span>)}</span>;
+}
 
 class RequestError extends Error {
   readonly status: number;
@@ -74,6 +111,7 @@ async function request<T>(access: Access, options?: RequestInit, suffix = ""): P
 async function memberRequest<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...options,
+    credentials: "include",
     headers: { "Content-Type": "application/json", ...options?.headers },
   });
   if (!response.ok) {
@@ -87,7 +125,7 @@ async function memberRequest<T>(path: string, options?: RequestInit): Promise<T>
 type MemberFormValues = Omit<MemberRecord, "id" | "status" | "createdAt" | "updatedAt" | "qualifications"> & { qualifications: string[] };
 
 const emptyMember: MemberFormValues = {
-  firstName: "", lastName: "", email: "", phone: "", heldLevel: "", qualifications: [], lastCaci: "", photoData: null,
+  firstName: "", lastName: "", email: "", phone: "", heldLevel: "", teachingLevel: "", qualifications: [], lastCaci: "", caciValidUntil: "", caciObservations: "", caciAttachmentData: null, caciAttachmentName: null, caciValidatedAt: null, caciValidatedBy: null, photoData: null,
 };
 
 function memberFormValues(member: MemberRecord | null): MemberFormValues {
@@ -103,6 +141,16 @@ function MemberForm({ member, onSaved, onCancel }: { member: MemberRecord | null
 
   function change(field: keyof MemberFormValues, value: string) {
     setValues(current => ({ ...current, [field]: value }));
+  }
+
+  function changeCaciDate(value: string) {
+    setValues(current => ({
+      ...current,
+      lastCaci: value,
+      caciValidUntil: isValidCalendarDate(value) ? defaultCaciValidUntil(value) : "",
+      caciValidatedAt: null,
+      caciValidatedBy: null,
+    }));
   }
 
   function toggleCompetency(competency: string) {
@@ -127,6 +175,16 @@ function MemberForm({ member, onSaved, onCancel }: { member: MemberRecord | null
     reader.readAsDataURL(file);
   }
 
+  function chooseCaciAttachment(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { setMessage("La pièce jointe CACI doit faire 5 Mo maximum."); return; }
+    if (!/[.](pdf|jpe?g|png|webp|gif)$/i.test(file.name)) { setMessage("La pièce jointe CACI doit être un PDF ou une image."); return; }
+    const reader = new FileReader();
+    reader.onload = () => setValues(current => ({ ...current, caciAttachmentData: String(reader.result), caciAttachmentName: file.name }));
+    reader.readAsDataURL(file);
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
@@ -136,8 +194,13 @@ function MemberForm({ member, onSaved, onCancel }: { member: MemberRecord | null
       email: values.email || null,
       phone: values.phone || null,
       heldLevel: values.heldLevel || null,
+      teachingLevel: values.teachingLevel || null,
       qualifications: values.qualifications,
       lastCaci: values.lastCaci || null,
+      caciValidUntil: values.caciValidUntil || null,
+      caciObservations: values.caciObservations || null,
+      caciAttachmentData: values.caciAttachmentData,
+      caciAttachmentName: values.caciAttachmentName,
       photoData: values.photoData,
     };
     try {
@@ -155,21 +218,28 @@ function MemberForm({ member, onSaved, onCancel }: { member: MemberRecord | null
 
   return <section className="member-form" aria-labelledby="member-form-title">
     <h2 id="member-form-title">{member ? "Modifier un adhérent" : "Nouvel adhérent"}</h2>
+    <MemberLabels member={values} />
     <form onSubmit={save}>
       <label>Prénom<input value={values.firstName} onChange={event => change("firstName", event.target.value)} maxLength={100} required /></label>
       <label>Nom<input value={values.lastName} onChange={event => change("lastName", event.target.value)} maxLength={100} required /></label>
       <label>Adresse électronique<input type="email" value={values.email ?? ""} onChange={event => change("email", event.target.value)} maxLength={320} /></label>
       <label>Téléphone<input value={values.phone ?? ""} onChange={event => change("phone", event.target.value)} maxLength={50} /></label>
-      <label>Niveau FFESSM détenu<select value={values.heldLevel ?? ""} onChange={event => change("heldLevel", event.target.value)}><option value="">Aucun niveau renseigné</option>{FFESSM_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label>
+      <label>Niveau de plongée<select value={values.heldLevel ?? ""} onChange={event => change("heldLevel", event.target.value)} required><option value="">Sélectionner un niveau</option>{FFESSM_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label>
+      <label>Niveau d’enseignement<select value={values.teachingLevel ?? ""} onChange={event => change("teachingLevel", event.target.value)}><option value="">Aucun niveau renseigné</option>{TEACHING_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label>
       <fieldset className="competencies"><legend>Compétences complémentaires</legend>{MEMBER_COMPETENCIES.map(competency => {
         const incompatible = (competency === "RIFAP" && values.qualifications.includes("ANTEOR"))
           || (competency === "ANTEOR" && values.qualifications.includes("RIFAP"))
           || (competency === "Nitrox" && values.qualifications.includes("Nitrox confirmé"))
           || (competency === "Nitrox confirmé" && values.qualifications.includes("Nitrox"))
-          || (["E1", "E2", "MF1", "MF2"].includes(competency) && ["E1", "E2", "MF1", "MF2"].some(value => value !== competency && values.qualifications.includes(value)));
+          ;
         return <label className="checkbox" key={competency}><input type="checkbox" checked={values.qualifications.includes(competency)} disabled={incompatible} onChange={() => toggleCompetency(competency)} /> {competency}</label>;
       })}</fieldset>
-      <label>Dernier CACI<input type="date" value={values.lastCaci ?? ""} onChange={event => change("lastCaci", event.target.value)} /></label>
+      <label>Date du CACI<input type="date" value={values.lastCaci ?? ""} onChange={event => changeCaciDate(event.target.value)} required /></label>
+      <label>Fin de validité du CACI<input type="date" value={values.caciValidUntil ?? ""} onChange={event => change("caciValidUntil", event.target.value)} /></label>
+      <label>Observations CACI<textarea value={values.caciObservations ?? ""} onChange={event => change("caciObservations", event.target.value)} maxLength={2_000} rows={3} /></label>
+      <label>Pièce jointe CACI<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" onChange={chooseCaciAttachment} /></label>
+      {values.caciAttachmentData && <a href={values.caciAttachmentData} download={values.caciAttachmentName ?? "caci"}>Consulter la pièce jointe CACI{values.caciAttachmentName ? ` (${values.caciAttachmentName})` : ""}</a>}
+      {member?.caciValidatedAt && <p className="caci-validation">CACI validé par {member.caciValidatedBy ?? "un DP"} le {new Date(member.caciValidatedAt).toLocaleDateString("fr-FR")}</p>}
       <label>Photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={choosePhoto} /></label>
       {values.photoData && <img className="member-photo-preview" src={values.photoData} alt="Aperçu de la photo de l’adhérent" />}
       <div className="form-actions"><button disabled={pending}>{member ? "Enregistrer" : "Créer l’adhérent"}</button>{member && <button type="button" onClick={onCancel}>Annuler</button>}</div>
@@ -185,6 +255,7 @@ function MemberPage() {
   const [selected, setSelected] = useState<MemberRecord | null>(null);
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState("");
+  const [sortOrder, setSortOrder] = useState<"name" | "caci-asc" | "caci-desc">("name");
 
   async function load() {
     try {
@@ -207,11 +278,28 @@ function MemberPage() {
     }
   }
 
+  async function validateCaci(member: MemberRecord) {
+    try {
+      const validated = await memberRequest<MemberRecord>(`/api/members/${member.id}/caci/validate`, { method: "POST" });
+      setSelected(validated);
+      await load();
+    } catch (error) {
+      setMessage(error instanceof RequestError ? error.message : "Validation indisponible.");
+    }
+  }
+
   function saved(member: MemberRecord) {
     setSelected(member);
     setCreating(false);
     void load();
   }
+
+  const sortedMembers = [...members].sort((a, b) => {
+    if (sortOrder === "name") return `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, "fr");
+    const aDate = a.caciValidUntil ?? (sortOrder === "caci-asc" ? "9999-12-31" : "0000-01-01");
+    const bDate = b.caciValidUntil ?? (sortOrder === "caci-asc" ? "9999-12-31" : "0000-01-01");
+    return sortOrder === "caci-asc" ? aDate.localeCompare(bDate) : bDate.localeCompare(aDate);
+  });
 
   async function selectMember(member: MemberRecord) {
     try {
@@ -223,25 +311,26 @@ function MemberPage() {
   }
 
   return <main>
-    <header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a></nav><h1>Adhérents</h1><p>Référentiel du club</p></header>
+    <header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Adhérents</h1><p>Référentiel du club</p></header>
     <div className="member-toolbar">
       <form onSubmit={event => { event.preventDefault(); void load(); }}>
         <label>Rechercher<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Nom, prénom ou e-mail" /></label>
         <button>Rechercher</button>
       </form>
       <label className="checkbox"><input type="checkbox" checked={includeArchived} onChange={event => setIncludeArchived(event.target.checked)} /> Inclure les archivés</label>
+      <label>Trier par<select value={sortOrder} onChange={event => setSortOrder(event.target.value as typeof sortOrder)}><option value="name">Nom</option><option value="caci-asc">Fin de validité CACI croissante</option><option value="caci-desc">Fin de validité CACI décroissante</option></select></label>
       <button onClick={() => { setSelected(null); setCreating(true); }}>Nouvel adhérent</button>
     </div>
     {message && <p role="alert">{message}</p>}
     <div className="member-layout">
       <section aria-labelledby="member-list-title"><h2 id="member-list-title">Liste des adhérents</h2>
-        {members.length === 0 ? <p>Aucun adhérent trouvé.</p> : <ul className="member-list">{members.map(member =>
-          <li key={member.id} className={member.status === "archived" ? "archived" : ""}>
-            <button className="member-link" onClick={() => void selectMember(member)}><strong>{member.firstName} {member.lastName}</strong><span>{member.email || "E-mail non renseigné"}</span>{member.status === "archived" && <em>Archivé</em>}</button>
+        {members.length === 0 ? <p>Aucun adhérent trouvé.</p> : <ul className="member-list">{sortedMembers.map(member =>
+          <li key={member.id} className={`${member.status === "archived" ? "archived " : ""}caci-${caciState(member)}`}>
+            <button className="member-link" onClick={() => void selectMember(member)}><span className="member-summary"><strong>{member.firstName} {member.lastName}</strong><MemberLabels member={member} /><span>{member.email || "E-mail non renseigné"}</span><span>Fin CACI : {formatBrowserDate(member.caciValidUntil)}</span>{member.caciValidatedAt && <em>CACI validé</em>}{member.status === "archived" && <em>Archivé</em>}</span>{member.photoData ? <img className="member-list-photo" src={member.photoData} alt="" /> : <span className="member-list-photo member-list-photo-placeholder" aria-hidden="true">{member.firstName.charAt(0)}{member.lastName.charAt(0)}</span>}</button>
           </li>)}
         </ul>}
       </section>
-      {(creating || selected) && <div><MemberForm member={selected} onSaved={saved} onCancel={() => { setSelected(null); setCreating(false); }} />{selected && <button className="secondary-action" onClick={() => void archive(selected)}>{selected.status === "active" ? "Archiver" : "Réactiver"}</button>}</div>}
+      {(creating || selected) && <div><MemberForm member={selected} onSaved={saved} onCancel={() => { setSelected(null); setCreating(false); }} />{selected && <><button className="secondary-action" onClick={() => void archive(selected)}>{selected.status === "active" ? "Archiver" : "Réactiver"}</button>{!selected.caciValidatedAt && <button onClick={() => void validateCaci(selected)}>Valider le CACI en tant que DP</button>}</>}</div>}
     </div>
   </main>;
 }
@@ -350,7 +439,7 @@ function CommissionPage() {
   }
 
   return <main>
-    <header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a></nav><h1>Commissions</h1><p>Organisation du club</p></header>
+    <header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Commissions</h1><p>Organisation du club</p></header>
     <div className="member-toolbar"><button onClick={() => { setSelected(null); setCreating(true); }}>Nouvelle commission</button></div>
     {message && <p role="alert">{message}</p>}
     <div className="member-layout">
@@ -367,6 +456,159 @@ function CommissionPage() {
       </div>}
     </div>
   </main>;
+}
+
+function OutingForm({ outing, onSaved, onCancel }: { outing: Outing | null; onSaved: (outing: Outing) => void; onCancel: () => void }) {
+  const [values, setValues] = useState({ location: outing?.location ?? "", description: outing?.description ?? "", organizer: outing?.organizer ?? "", divingDirector: outing?.divingDirector ?? "", startsOn: outing?.startsOn ?? "", meetingTime: outing?.meetingTime ?? "", diveTime: outing?.diveTime ?? "", capacity: String(outing?.capacity ?? ""), registrationDeadline: outing?.registrationDeadline ?? "", status: outing?.status ?? "draft" });
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  useEffect(() => setValues({ location: outing?.location ?? "", description: outing?.description ?? "", organizer: outing?.organizer ?? "", divingDirector: outing?.divingDirector ?? "", startsOn: outing?.startsOn ?? "", meetingTime: outing?.meetingTime ?? "", diveTime: outing?.diveTime ?? "", capacity: String(outing?.capacity ?? ""), registrationDeadline: outing?.registrationDeadline ?? "", status: outing?.status ?? "draft" }), [outing]);
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setPending(true); setMessage("");
+    try {
+      const saved = await memberRequest<Outing>(outing ? `/api/sorties/${outing.id}` : "/api/sorties", { method: outing ? "PATCH" : "POST", body: JSON.stringify({ ...values, capacity: values.capacity ? Number(values.capacity) : null, description: values.description || null, organizer: values.organizer || null, divingDirector: values.divingDirector || null, meetingTime: values.meetingTime || null, diveTime: values.diveTime || null, registrationDeadline: values.registrationDeadline || null }) });
+      onSaved(saved);
+    } catch (error) { setMessage(error instanceof RequestError ? error.message : "Enregistrement indisponible."); } finally { setPending(false); }
+  }
+  return <section className="member-form"><h2>{outing ? "Modifier la sortie" : "Nouvelle sortie"}</h2><form onSubmit={save}>
+    <label>Lieu<input value={values.location} onChange={event => setValues({ ...values, location: event.target.value })} maxLength={200} required /></label>
+    <label>Description<textarea value={values.description} onChange={event => setValues({ ...values, description: event.target.value })} maxLength={5_000} rows={6} /></label>
+    <label>Organisateur<input value={values.organizer} onChange={event => setValues({ ...values, organizer: event.target.value })} maxLength={200} /></label>
+    <label>DP<input value={values.divingDirector} onChange={event => setValues({ ...values, divingDirector: event.target.value })} maxLength={200} /></label>
+    <label>Date<input type="date" value={values.startsOn} onChange={event => setValues({ ...values, startsOn: event.target.value })} required /></label>
+    <label>Heure de rendez-vous<input type="time" value={values.meetingTime} onChange={event => setValues({ ...values, meetingTime: event.target.value })} /></label>
+    <label>Heure de plongée<input type="time" value={values.diveTime} onChange={event => setValues({ ...values, diveTime: event.target.value })} /></label>
+    <label>Capacité maximale d’adhérents<input type="number" min="1" max="10000" value={values.capacity} onChange={event => setValues({ ...values, capacity: event.target.value })} placeholder="Illimitée" /><small>Laisser vide pour autoriser un nombre illimité d’inscriptions.</small></label>
+    <label>Fin des inscriptions<input type="date" value={values.registrationDeadline} onChange={event => setValues({ ...values, registrationDeadline: event.target.value })} /></label>
+    <label>Statut<select value={values.status} onChange={event => setValues({ ...values, status: event.target.value })}>{outingStatuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+    <div className="form-actions"><button disabled={pending}>{outing ? "Enregistrer" : "Créer la sortie"}</button>{outing && <button type="button" onClick={onCancel}>Annuler</button>}</div>{message && <p role="alert">{message}</p>}
+  </form></section>;
+}
+
+function OutingPage() {
+  const [outings, setOutings] = useState<Outing[]>([]);
+  const [selected, setSelected] = useState<Outing | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [message, setMessage] = useState("");
+  async function load() { try { setOutings(await memberRequest<Outing[]>("/api/sorties")); setMessage(""); } catch (error) { setMessage(error instanceof RequestError ? error.message : "Chargement indisponible."); } }
+  useEffect(() => { void load(); }, []);
+  function saved(outing: Outing) { setSelected(outing); setCreating(false); void load(); }
+  async function remove(outing: Outing) {
+    if (!window.confirm(`Supprimer la sortie du ${outing.startsOn} à ${outing.location} ?`)) return;
+    try { await memberRequest(`/api/sorties/${outing.id}`, { method: "DELETE" }); setSelected(null); await load(); } catch (error) { setMessage(error instanceof RequestError ? error.message : "Suppression indisponible."); }
+  }
+  return <main><header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Sorties</h1><p>Gestion des sorties du club</p></header>
+    <div className="member-toolbar"><button onClick={() => { setSelected(null); setCreating(true); }}>Nouvelle sortie</button></div>{message && <p role="alert">{message}</p>}
+    <div className="member-layout"><section><h2>Liste des sorties</h2>{outings.length === 0 ? <p>Aucune sortie.</p> : <ul className="member-list">{outings.map(outing => <li key={outing.id}><button className="member-link" onClick={() => { setSelected(outing); setCreating(false); }}><strong>{outing.startsOn} — {outing.location}</strong><span>{outing.meetingTime ? `Rendez-vous ${outing.meetingTime} · ` : ""}{outingStatuses.find(([value]) => value === outing.status)?.[1] ?? outing.status} · {outing.capacity === null ? "Inscriptions illimitées" : `${outing.capacity} place${outing.capacity > 1 ? "s" : ""}`}</span>{(outing.organizer || outing.divingDirector) && <span>{outing.organizer ? `Organisateur : ${outing.organizer}` : ""}{outing.organizer && outing.divingDirector ? " · " : ""}{outing.divingDirector ? `DP : ${outing.divingDirector}` : ""}</span>}{outing.description && <span>{outing.description}</span>}</button></li>)}</ul>}</section>
+      {(creating || selected) && <div><OutingForm outing={selected} onSaved={saved} onCancel={() => { setSelected(null); setCreating(false); }} />{selected && <><RegistrationFormEditor outing={selected} /><p><a href={`/inscriptions/${selected.registrationToken}`}>Ouvrir le formulaire d’inscription</a></p><button className="secondary-action" onClick={() => void remove(selected)}>Supprimer la sortie</button></>}</div>}
+    </div></main>;
+}
+
+const blockLabels: Record<string, string> = { blocks: "Blocs", regulator: "Détendeur club", stab: "Gilet stabilisateur", travel: "Voyage", carpoolSeats: "Places de covoiturage" };
+const answerLabels: Record<string, string> = { blocks: "Bloc", regulator: "Détendeur club", stab: "Gilet stabilisateur", travel: "Voyage", carpoolSeats: "Places de covoiturage" };
+function RegistrationFormEditor({ outing }: { outing: Outing }) {
+  const [form, setForm] = useState<RegistrationForm | null>(null);
+  const [message, setMessage] = useState("");
+  useEffect(() => { void memberRequest<RegistrationForm>(`/api/sorties/${outing.id}/formulaire`).then(setForm).catch(() => setMessage("Configuration du formulaire indisponible.")); }, [outing.id]);
+  if (!form) return <p>{message || "Chargement du formulaire…"}</p>;
+  async function save() {
+    try { setForm(await memberRequest<RegistrationForm>(`/api/sorties/${outing.id}/formulaire`, { method: "PATCH", body: JSON.stringify(form) })); setMessage("Formulaire enregistré."); }
+    catch { setMessage("Enregistrement indisponible."); }
+  }
+  return <section className="member-form"><h2>Formulaire d’inscription</h2><p>Les informations d’identité, de niveau et de CACI sont reprises depuis la fiche adhérent.</p>
+    {form.blocks.map(block => <label className="checkbox" key={block}><input type="checkbox" checked onChange={() => setForm({ ...form, blocks: form.blocks.filter(value => value !== block) })} /> {blockLabels[block]}</label>)}
+    {Object.keys(blockLabels).filter(block => !form.blocks.includes(block as never)).map(block => <label className="checkbox" key={block}><input type="checkbox" onChange={() => setForm({ ...form, blocks: [...form.blocks, block as never] })} /> {blockLabels[block]}</label>)}
+    <button onClick={() => void save()}>Enregistrer les blocs</button>{message && <p role="status">{message}</p>}
+  </section>;
+}
+
+function RegistrationPage({ token }: { token: string }) {
+  const [data, setData] = useState<{ outing: Outing; form: RegistrationForm; registrations: Registration[] } | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState("");
+  useEffect(() => { void memberRequest<typeof data>(`/api/inscriptions/${encodeURIComponent(token)}`).then(value => setData(value)).catch(() => setMessage("Formulaire introuvable ou accès non autorisé.")); }, [token]);
+  if (!data) return <main><p>{message || "Chargement du formulaire…"}</p></main>;
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try { await memberRequest(`/api/inscriptions/${encodeURIComponent(token)}`, { method: "POST", body: JSON.stringify({ answers }) }); setMessage("Votre inscription est enregistrée."); const refreshed = await memberRequest<typeof data>(`/api/inscriptions/${encodeURIComponent(token)}`); setData(refreshed); }
+    catch { setMessage("Inscription impossible."); }
+  }
+  const warning = (registration: Registration) => registration.caciValidUntil && registration.caciValidUntil < data.outing.startsOn
+    ? ["CACI périmé à la date de la sortie"]
+    : !registration.caciValidatedAt ? ["CACI non validé par un DP"] : [];
+  return <main><header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a></nav><h1>{data.outing.startsOn} — {data.outing.location}</h1>{data.outing.description && <p className="outing-description">{data.outing.description}</p>}<p>{data.outing.organizer && `Organisateur : ${data.outing.organizer}`}{data.outing.divingDirector && ` · DP : ${data.outing.divingDirector}`}</p></header>
+    <form className="member-form" onSubmit={submit}><p>Votre identité, votre niveau et votre CACI sont récupérés depuis votre fiche adhérent.</p>
+      {data.form.blocks.includes("blocks") && <label>Bloc<select value={answers.blocks ?? ""} onChange={event => setAnswers({ ...answers, blocks: event.target.value })}><option value="">Pas de préférence</option>{data.form.options.blocks.map(value => <option key={value}>{value}</option>)}</select></label>}
+      {data.form.blocks.includes("regulator") && <label>Détendeur club<select value={answers.regulator ?? ""} onChange={event => setAnswers({ ...answers, regulator: event.target.value })}><option value="">Sélectionner</option>{data.form.options.regulator.map(value => <option key={value}>{value}</option>)}</select></label>}
+      {data.form.blocks.includes("stab") && <label>Gilet stabilisateur<select value={answers.stab ?? ""} onChange={event => setAnswers({ ...answers, stab: event.target.value })}><option value="">Sélectionner</option>{data.form.options.stab.map(value => <option key={value}>{value}</option>)}</select></label>}
+      {data.form.blocks.includes("travel") && <label>Voyage<select value={answers.travel ?? ""} onChange={event => setAnswers({ ...answers, travel: event.target.value })}><option value="">Sélectionner</option>{data.form.options.travel.map(value => <option key={value}>{value}</option>)}</select></label>}
+      {data.form.blocks.includes("carpoolSeats") && <label>Places de covoiturage disponibles<select value={answers.carpoolSeats ?? ""} onChange={event => setAnswers({ ...answers, carpoolSeats: event.target.value })}><option value="">Aucune</option>{data.form.options.carpoolSeats.map(value => <option key={value}>{value}</option>)}</select></label>}
+      <button>Valider mon inscription</button>{message && <p role="status">{message}</p>}
+    </form><section><h2>Personnes inscrites</h2>{data.registrations.length === 0 ? <p>Aucune inscription.</p> : <div className="table-scroll"><table className="registration-table"><thead><tr><th>Personne</th><th>Statut</th><th>Bloc</th><th>Détendeur</th><th>Stab</th><th>Voyage</th><th>Places covoiturage</th><th>CACI</th></tr></thead><tbody>{data.registrations.map(registration => <tr key={registration.id}><th scope="row">{registration.firstName} {registration.lastName}</th><td>{registration.status === "confirmed" ? "Confirmé" : registration.status === "waitlisted" ? "Liste d’attente" : "Annulé"}</td><td>{registration.answers.blocks || "—"}</td><td>{registration.answers.regulator || "—"}</td><td>{registration.answers.stab || "—"}</td><td>{registration.answers.travel || "—"}</td><td>{registration.answers.carpoolSeats || "—"}</td><td>{warning(registration).map(value => <span className="registration-warning" key={value}>{value}</span>)}{warning(registration).length === 0 ? "OK" : null}</td></tr>)}</tbody></table></div>}</section>
+  </main>;
+}
+
+function AppIcon() {
+  const [icon, setIcon] = useState<string | null>(null);
+  useEffect(() => { void fetch(`${apiBaseUrl}/api/settings/icon`).then(response => response.json() as Promise<{ appIconData: string | null }>).then(settings => setIcon(settings.appIconData)).catch(() => undefined); }, []);
+  return <a className="app-icon" href="/" aria-label="Accueil">{icon ? <img src={icon} alt="" /> : <span aria-hidden="true">YP</span>}</a>;
+}
+
+function SettingsPage() {
+  const [values, setValues] = useState<AppSettings>({ appIconData: null, emailFrom: "", outingsEmail: "" });
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  useEffect(() => { void memberRequest<AppSettings>("/api/settings").then(settings => setValues(settings)).catch(() => setMessage("Chargement des paramètres indisponible.")); }, []);
+  function chooseIcon(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024 || !/^image\/(jpeg|png|webp|gif|svg\+xml)$/.test(file.type)) { setMessage("L’icône doit être une image de 5 Mo maximum."); return; }
+    const reader = new FileReader();
+    reader.onload = () => setValues(current => ({ ...current, appIconData: String(reader.result) }));
+    reader.readAsDataURL(file);
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setPending(true); setMessage("");
+    try { await memberRequest<AppSettings>("/api/settings", { method: "PATCH", body: JSON.stringify(values) }); setMessage("Paramètres enregistrés."); }
+    catch (error) { setMessage(error instanceof RequestError ? error.message : "Enregistrement indisponible."); }
+    finally { setPending(false); }
+  }
+  return <main><header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Paramètres de l’application</h1><p>Configuration générale du club</p></header>
+    <form className="member-form" onSubmit={save}><label>Icône de l’application<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" onChange={chooseIcon} /></label>{values.appIconData && <img className="app-icon-preview" src={values.appIconData} alt="Aperçu de l’icône" />}<label>Adresse e-mail d’expédition<input type="email" value={values.emailFrom ?? ""} onChange={event => setValues({ ...values, emailFrom: event.target.value })} placeholder="club@example.org" /></label><label>Adresse e-mail du groupe pour les sorties<input type="email" value={values.outingsEmail ?? ""} onChange={event => setValues({ ...values, outingsEmail: event.target.value })} placeholder="sorties@example.org" /></label><button disabled={pending}>Enregistrer les paramètres</button>{message && <p role="status">{message}</p>}</form>
+  </main>;
+}
+
+function LoginPage({ onLogin }: { onLogin: () => void }) {
+  const [email, setEmail] = useState("");
+  const [bootstrap, setBootstrap] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [heldLevel, setHeldLevel] = useState("Débutant");
+  const [lastCaci, setLastCaci] = useState("1900-01-01");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setPending(true); setMessage("");
+    const response = await fetch(`${apiBaseUrl}/api/auth/${bootstrap ? "bootstrap" : "login"}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bootstrap ? { firstName, lastName, email, phone: null, heldLevel, teachingLevel: null, qualifications: [], lastCaci, caciValidUntil: null, caciObservations: "", caciAttachmentData: null, caciAttachmentName: null, photoData: null } : { email }) });
+    if (response.ok) onLogin();
+    else setMessage(response.status === 401 ? "Cette adresse e-mail ne correspond à aucun adhérent actif." : response.status === 409 ? "La base contient déjà un adhérent. Utilisez la connexion normale." : "Connexion indisponible.");
+    setPending(false);
+  }
+  return <main><h1>{bootstrap ? "Créer le premier adhérent" : "Connexion"}</h1><p>{bootstrap ? "Cette initialisation n’est disponible que si la base est vide." : "Utilisez l’adresse e-mail d’un adhérent actif."}</p><form onSubmit={login}>
+    {bootstrap && <><label>Prénom<input value={firstName} onChange={event => setFirstName(event.target.value)} required /></label><label>Nom<input value={lastName} onChange={event => setLastName(event.target.value)} required /></label><label>Niveau de plongée<select value={heldLevel} onChange={event => setHeldLevel(event.target.value)} required>{FFESSM_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label><label>Date du CACI<input type="date" value={lastCaci} onChange={event => setLastCaci(event.target.value)} required /></label></>}
+    <label>Adresse e-mail<input type="email" value={email} onChange={event => setEmail(event.target.value)} required autoComplete="email" /></label><button disabled={pending}>{bootstrap ? "Créer et se connecter" : "Se connecter"}</button>{message && <p role="alert">{message}</p>}</form>{!bootstrap && <button className="secondary-action" onClick={() => setBootstrap(true)}>Créer le premier adhérent</button>}{bootstrap && <button className="secondary-action" onClick={() => setBootstrap(false)}>Retour à la connexion</button>}</main>;
+}
+
+function AuthGate({ children }: { children: ReactNode }) {
+  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  useEffect(() => { void fetch(`${apiBaseUrl}/api/auth/session`, { credentials: "include" }).then(response => setAuthenticated(response.ok)).catch(() => setAuthenticated(false)); }, []);
+  if (authenticated === null) return <main><p>Vérification de la connexion…</p></main>;
+  if (!authenticated) return <LoginPage onLogin={() => setAuthenticated(true)} />;
+  async function logout() {
+    await fetch(`${apiBaseUrl}/api/auth/logout`, { method: "POST", credentials: "include" });
+    setAuthenticated(false);
+  }
+  return <><AppIcon /><div className="session-toolbar"><button onClick={() => void logout()}>Se déconnecter</button></div>{children}</>;
 }
 
 function Proposal({ change, apply }: { change: SafetyView["changes"][number]; apply: (action: Action) => void }) {
@@ -402,6 +644,8 @@ function ProfileDetails({ profile, warnings }: { profile: Profile; warnings: str
     <div>{fields.heldLevel} · {showValue(profile.heldLevel)}</div>
     <div>{fields.qualifications} · {showValue(profile.qualifications)}</div>
     <div>{fields.lastCaci} · {showValue(profile.lastCaci)}</div>
+    <div>{fields.caciValidUntil} · {showValue(profile.caciValidUntil)}</div>
+    <div>{fields.caciValidatedAt} · {profile.caciValidatedAt ? "Validé" : "Non validé"}</div>
     <Warnings warnings={warnings} />
   </>;
 }
@@ -439,6 +683,7 @@ function AddParticipant({ access, apply }: { access: Access; apply: (action: Act
       profile: {
         firstName: text("firstName"), lastName: text("lastName"),
         heldLevel: text("heldLevel") || null, lastCaci: text("lastCaci") || null,
+        caciValidUntil: null, caciValidatedAt: null,
         qualifications: text("qualifications").split(",").map(value => value.trim()).filter(Boolean),
       },
     });
@@ -463,7 +708,7 @@ function AddParticipant({ access, apply }: { access: Access; apply: (action: Act
       <form onSubmit={addGuest}>
         <label>Prénom<input name="firstName" maxLength={100} required /></label>
         <label>Nom<input name="lastName" maxLength={100} required /></label>
-        <label>Niveau détenu<input name="heldLevel" maxLength={100} /></label>
+        <label>Niveau de plongée<input name="heldLevel" maxLength={100} /></label>
         <label>Qualifications utiles (séparées par une virgule)<input name="qualifications" maxLength={500} /></label>
         <label>Date du dernier CACI<input type="date" name="lastCaci" /></label>
         <label className="checkbox"><input type="checkbox" required /> J’ai vérifié les informations renseignées pour cet invité.</label>
@@ -586,7 +831,7 @@ function SafetyApp() {
     }
   }
 
-  return <main>
+  return <><AppIcon /><main>
     <header><h1>Feuille de sécurité</h1></header>
     {session ? <SheetPage access={session.access} initial={session.view} disconnect={() => setSession(null)} />
       : <form onSubmit={connect}>
@@ -595,13 +840,14 @@ function SafetyApp() {
         <button disabled={pending}>Ouvrir la sortie</button>
         {message && <p role="alert">{message}</p>}
       </form>}
-  </main>;
+  </main></>;
 }
 
 function App() {
   if (window.location.pathname.startsWith("/securite")) return <SafetyApp />;
-  if (window.location.pathname.startsWith("/commissions")) return <CommissionPage />;
-  return <MemberPage />;
+  const registrationMatch = window.location.pathname.match(/^\/inscriptions\/([^/]+)/);
+  return <AuthGate>{registrationMatch ? <RegistrationPage token={registrationMatch[1]} /> : window.location.pathname.startsWith("/commissions") ? <CommissionPage />
+    : window.location.pathname.startsWith("/sorties") ? <OutingPage /> : window.location.pathname.startsWith("/parametres") ? <SettingsPage /> : <MemberPage />}</AuthGate>;
 }
 
 createRoot(document.getElementById("root")!).render(<App />);

@@ -18,7 +18,9 @@ test("parcours #13 via HTTP et PostgreSQL", { skip: !process.env.TEST_DATABASE_U
     await db.query(`DROP SCHEMA ${schema} CASCADE`);
     await db.end();
   });
-  await pool.query(await readFile(new URL("../migrations/001_safety_sheet.sql", import.meta.url), "utf8"));
+  for (const migration of ["001_safety_sheet.sql", "002_members.sql", "006_teaching_level.sql", "007_caci_details.sql", "008_caci_validation.sql"]) {
+    await pool.query(await readFile(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
+  }
 
   const [director, other, outing, emptyOuting, draftOuting, member, waitlisted, cancelled, late, manual, registration, lateRegistration]
     = Array.from({ length: 12 }, randomUUID);
@@ -97,7 +99,7 @@ test("parcours #13 via HTTP et PostgreSQL", { skip: !process.env.TEST_DATABASE_U
 
   const guest: Action = {
     kind: "add_guest", verified: true,
-    profile: { firstName: "Prénom", lastName: "Invité", heldLevel: null, qualifications: [], lastCaci: null },
+    profile: { firstName: "Prénom", lastName: "Invité", heldLevel: null, qualifications: [], lastCaci: null, caciValidUntil: null, caciValidatedAt: null },
   };
   assert.equal((await send(initialized.token, guest, key)).status, 409);
   assert.equal((await apply(guest)).status, 200);

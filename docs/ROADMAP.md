@@ -10,19 +10,21 @@
 - [x] Données de démonstration exclusivement fictives.
 - [x] Commissions et rattachement des adhérents avec rôle facultatif.
 
-L'accès est volontairement sans authentification pendant cette étape et doit
-rester limité à un environnement local ou de confiance.
+La connexion actuelle par e-mail sans mot de passe doit rester limitée à un
+environnement local ou de confiance.
 
 ## Étape 2 — Accès et qualité du référentiel
 
-- [ ] Comptes utilisateurs, connexion, sessions et permissions.
+- [x] Connexion simple par e-mail et sessions serveur.
+- [ ] Comptes utilisateurs complets, rôles et permissions.
 - [ ] Journal des modifications sensibles.
 - [ ] Politique de conservation et d'effacement.
 - [ ] Validation métier détaillée des qualifications et du CACI.
 
 ## Étape 3 — Sorties et inscriptions
 
-- [ ] Création de sorties et inscriptions.
+- [x] Création, consultation, modification et suppression protégée des sorties.
+- [ ] Inscriptions et listes d'attente.
 - [ ] Notifications et agenda partagé.
 - [ ] Réutilisation du référentiel adhérents.
 

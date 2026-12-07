@@ -12,6 +12,8 @@ const guestProfile = z.object({
   heldLevel: optionalText,
   qualifications: z.array(qualification).max(20),
   lastCaci: z.iso.date().nullable(),
+  caciValidUntil: z.iso.date().nullable(),
+  caciValidatedAt: z.string().nullable(),
 }).strict();
 
 export const actionSchema = z.discriminatedUnion("kind", [
@@ -24,7 +26,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("link"), registrationId: uuid, participantId: uuid }).strict(),
   z.object({
     kind: z.literal("refresh"), registrationId: uuid, participantId: uuid,
-    field: z.enum(["heldLevel", "qualifications", "lastCaci"]),
+    field: z.enum(["heldLevel", "qualifications", "lastCaci", "caciValidUntil", "caciValidatedAt"]),
   }).strict(),
 ]);
 
