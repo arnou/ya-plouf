@@ -29,6 +29,13 @@ function cookie(request: Request, name: string) {
   return request.headers.get("Cookie")?.split(";").map(value => value.trim()).find(value => value.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;
 }
 
+function sessionCookie(value: string, requestUrl: string, webOrigin?: string, maxAge = 28_800) {
+  const secure = new URL(requestUrl).protocol === "https:";
+  const crossSite = Boolean(webOrigin && new URL(webOrigin).hostname !== new URL(requestUrl).hostname);
+  const sameSite = crossSite && secure ? "None" : "Lax";
+  return `ya_plouf_session=${value}; HttpOnly; Path=/; SameSite=${sameSite}; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+}
+
 export function createApi(
   service: ReturnType<typeof safetySheets>, authenticate: Auth, webOrigin?: string, memberService?: MemberService, commissionService?: CommissionService, outingService?: OutingService, registrationService?: RegistrationService, settingsService?: SettingsService, sessionAuth?: SessionAuth,
 ) {
@@ -41,6 +48,13 @@ export function createApi(
       allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
       allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     }));
+    api.use("/api/*", async (c, next) => {
+      const unsafeMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(c.req.method);
+      if (unsafeMethod && cookie(c.req.raw, "ya_plouf_session") && c.req.header("Origin") !== webOrigin) {
+        return c.json({ error: "invalid_origin" }, 403);
+      }
+      return next();
+    });
   }
 
   api.get("/api/health", c => c.json({ status: "ok" }));
@@ -51,8 +65,7 @@ export function createApi(
     if (!email || email.length > 320) return c.json({ error: "invalid_request" }, 400);
     const token = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
     if (!(await sessionAuth.login(email, token))) return c.json({ error: "unauthenticated" }, 401);
-    const secure = c.req.url.startsWith("https://") ? "; Secure" : "";
-    c.header("Set-Cookie", `ya_plouf_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=28800${secure}`);
+    c.header("Set-Cookie", sessionCookie(token, c.req.url, webOrigin));
     return c.json({ authenticated: true });
   });
   api.post("/api/auth/bootstrap", bodyLimit({ maxSize: 8_000_000, onError: c => c.json({ error: "payload_too_large" }, 413) }), async c => {
@@ -63,8 +76,7 @@ export function createApi(
     const member = await memberService.create(input.data);
     const token = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
     if (!(await sessionAuth.login(input.data.email, token))) return c.json({ error: "unauthenticated" }, 401);
-    const secure = c.req.url.startsWith("https://") ? "; Secure" : "";
-    c.header("Set-Cookie", `ya_plouf_session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=28800${secure}`);
+    c.header("Set-Cookie", sessionCookie(token, c.req.url, webOrigin));
     return c.json(member, 201);
   });
   api.get("/api/auth/session", async c => {
@@ -76,7 +88,7 @@ export function createApi(
       const token = cookie(c.req.raw, "ya_plouf_session");
       if (token) await sessionAuth.logout(token);
     }
-    c.header("Set-Cookie", "ya_plouf_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0");
+    c.header("Set-Cookie", sessionCookie("", c.req.url, webOrigin, 0));
     return c.json({ authenticated: false });
   });
   api.get("/api/settings/icon", async c => {
