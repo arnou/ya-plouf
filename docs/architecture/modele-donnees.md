@@ -1,7 +1,8 @@
 # Modèle de données existant
 
-Ce document décrit les tables PostgreSQL créées par les migrations `001` à
-`015`. Il reflète le schéma présent dans le dépôt, sans présenter les modèles
+Ce document décrit les tables métier portées par le schéma SQLite partagé avec
+D1. Les anciennes migrations PostgreSQL `001` à `015` sont conservées comme
+source pour l’import des installations existantes. Le document reflète le schéma présent dans le dépôt, sans présenter les modèles
 fonctionnels encore futurs comme s’ils existaient déjà en base.
 
 ## Vue d’ensemble

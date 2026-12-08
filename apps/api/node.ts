@@ -1,34 +1,42 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import pg from "pg";
+import { randomUUID } from "node:crypto";
 import { createApi } from "./http.ts";
 import { members } from "../../packages/application/members.ts";
 import { commissions } from "../../packages/application/commissions.ts";
 import { outings } from "../../packages/application/outings.ts";
-import { postgresMemberStore } from "../../packages/persistence-postgres/member-store.ts";
-import { postgresCommissionStore } from "../../packages/persistence-postgres/commission-store.ts";
-import { postgresOutingStore } from "../../packages/persistence-postgres/outing-store.ts";
-import { authenticateSession, authenticateWith, createEmailSession, createRegistrationService, createSafetyService, createSettingsService, nodeDigest, revokeSession, sessionMemberIdentity } from "./service.ts";
+import { safetySheets } from "../../packages/application/safety-sheets.ts";
+import { registrations } from "../../packages/application/registrations.ts";
+import { settings } from "../../packages/application/settings.ts";
+import { migrateSqliteDatabase, openSqliteDatabase, sqliteDatabasePath } from "../../packages/persistence-sqlite/database.ts";
+import { sqliteCommissionStore } from "../../packages/persistence-sqlite/commission-store.ts";
+import { sqliteMemberStore } from "../../packages/persistence-sqlite/member-store.ts";
+import { sqliteOutingStore } from "../../packages/persistence-sqlite/outing-store.ts";
+import { sqliteRegistrationStore } from "../../packages/persistence-sqlite/registration-store.ts";
+import { sqliteSafetyStore } from "../../packages/persistence-sqlite/safety-store.ts";
+import { sqliteSessionAuth } from "../../packages/persistence-sqlite/session-auth.ts";
+import { sqliteSettingsStore } from "../../packages/persistence-sqlite/settings-store.ts";
 
-const { DATABASE_URL, SAFETY_SIGNING_KEY } = process.env;
-if (!DATABASE_URL || !SAFETY_SIGNING_KEY || SAFETY_SIGNING_KEY.length < 32) {
-  throw new Error("DATABASE_URL et SAFETY_SIGNING_KEY (32 caractères minimum) sont requis.");
+const { SAFETY_SIGNING_KEY } = process.env;
+if (!SAFETY_SIGNING_KEY || SAFETY_SIGNING_KEY.length < 32) {
+  throw new Error("SAFETY_SIGNING_KEY (32 caractères minimum) est requise.");
 }
 
-const pool = new pg.Pool({ connectionString: DATABASE_URL });
-const service = createSafetyService(pool, nodeDigest(SAFETY_SIGNING_KEY));
-const registrationService = createRegistrationService(pool);
-const settingsService = createSettingsService(pool);
-const memberService = members(postgresMemberStore(pool), () => new Date().toISOString(), () => crypto.randomUUID());
-const commissionService = commissions(postgresCommissionStore(pool), () => new Date().toISOString(), () => crypto.randomUUID());
-const outingService = outings(postgresOutingStore(pool), () => crypto.randomUUID(), "00000000-0000-0000-0000-000000000001");
+const database = openSqliteDatabase(sqliteDatabasePath(process.env.DATABASE_PATH));
+await migrateSqliteDatabase(database, new URL("../../migrations/sqlite/", import.meta.url));
+const digest = async (data: unknown) => {
+  const { createHmac } = await import("node:crypto");
+  return createHmac("sha256", SAFETY_SIGNING_KEY).update(JSON.stringify(data)).digest("hex");
+};
+const service = safetySheets({ store: sqliteSafetyStore(database), now: () => new Date().toISOString(), id: randomUUID, digest });
+const registrationService = registrations(sqliteRegistrationStore(database), randomUUID);
+const settingsService = settings(sqliteSettingsStore(database));
+const memberService = members(sqliteMemberStore(database), () => new Date().toISOString(), randomUUID);
+const commissionService = commissions(sqliteCommissionStore(database), () => new Date().toISOString(), randomUUID);
+const outingService = outings(sqliteOutingStore(database), randomUUID, "00000000-0000-0000-0000-000000000001");
+const sessionAuth = sqliteSessionAuth(database);
 
-const api = createApi(service, authenticateWith(pool), undefined, memberService, commissionService, outingService, registrationService, settingsService, {
-  authenticate: authenticateSession(pool),
-  identity: sessionMemberIdentity(pool),
-  login: (email, token) => createEmailSession(pool, email, token, crypto.randomUUID()),
-  logout: token => revokeSession(pool, token),
-});
+const api = createApi(service, sessionAuth.authenticate, undefined, memberService, commissionService, outingService, registrationService, settingsService, sessionAuth);
 
 api.get("/", serveStatic({ path: "./apps/web/dist/index.html" }));
 api.get("/commissions", serveStatic({ path: "./apps/web/dist/index.html" }));

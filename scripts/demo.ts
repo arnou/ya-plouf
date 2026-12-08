@@ -1,46 +1,45 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
-import pg from "pg";
+import { randomBytes, randomUUID } from "node:crypto";
+import { members } from "../packages/application/members.ts";
+import { outings } from "../packages/application/outings.ts";
+import { registrations } from "../packages/application/registrations.ts";
+import { migrateSqliteDatabase, openSqliteDatabase, sqliteDatabasePath } from "../packages/persistence-sqlite/database.ts";
+import { sqliteMemberStore } from "../packages/persistence-sqlite/member-store.ts";
+import { sqliteOutingStore } from "../packages/persistence-sqlite/outing-store.ts";
+import { sqliteRegistrationStore } from "../packages/persistence-sqlite/registration-store.ts";
+import { sqliteSessionAuth } from "../packages/persistence-sqlite/session-auth.ts";
 
-if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL est requis.");
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-const client = await pool.connect();
-const userId = randomUUID();
-const outingId = randomUUID();
-const memberId = randomUUID();
-const token = randomBytes(32).toString("base64url");
+const database = openSqliteDatabase(sqliteDatabasePath(process.env.DATABASE_PATH));
+await migrateSqliteDatabase(database, new URL("../migrations/sqlite/", import.meta.url));
+const memberStore = sqliteMemberStore(database);
+const outingStore = sqliteOutingStore(database);
+const registrationStore = sqliteRegistrationStore(database);
+const memberService = members(memberStore, () => new Date().toISOString(), randomUUID);
+const outingService = outings(outingStore, randomUUID, "00000000-0000-0000-0000-000000000001");
+const registrationService = registrations(registrationStore, randomUUID);
 
-try {
-  await client.query("BEGIN");
-  if (process.env.PREVIEW_SCHEMA) {
-    if (!/^preview_pr_\d+$/.test(process.env.PREVIEW_SCHEMA)) throw new Error("PREVIEW_SCHEMA invalide.");
-    await client.query(`SET LOCAL search_path TO "${process.env.PREVIEW_SCHEMA}", public`);
-  }
-  const { rows: [existingUser] } = await client.query<{ id: string }>("SELECT id FROM app_user LIMIT 1");
-  if (existingUser) {
-    await client.query("INSERT INTO app_session VALUES ($1, $2, now() + interval '8 hours')", [
-      createHash("sha256").update(token).digest("hex"), existingUser.id,
-    ]);
-    const { rows: [existingOuting] } = await client.query<{ id: string }>("SELECT id FROM outing ORDER BY starts_on, id LIMIT 1");
-    await client.query("COMMIT");
-    console.log("Données fictives déjà présentes.");
-    if (existingOuting) console.log("Sortie fictive", existingOuting.id);
-    console.log("Nouveau jeton DP valable 8 h", token);
-  } else {
-    await client.query("INSERT INTO app_user (id) VALUES ($1)", [userId]);
-    await client.query("INSERT INTO app_session VALUES ($1, $2, now() + interval '8 hours')", [
-      createHash("sha256").update(token).digest("hex"), userId,
-    ]);
-    await client.query("INSERT INTO member VALUES ($1, 'Camille', 'Exemple', 'N2', '{}', NULL)", [memberId]);
-    await client.query("INSERT INTO outing (id, director_id, status, starts_on) VALUES ($1, $2, 'published', current_date + 7)", [outingId, userId]);
-    await client.query("INSERT INTO outing_registration VALUES ($1, $2, $3, 'confirmed')", [randomUUID(), outingId, memberId]);
-    await client.query("COMMIT");
-    console.log("Sortie fictive", outingId);
-    console.log("Jeton DP valable 8 h", token);
-  }
-} catch (error) {
-  await client.query("ROLLBACK");
-  throw error;
-} finally {
-  client.release();
-  await pool.end();
+const existingMembers = await memberService.list(true);
+let member = existingMembers.find(value => value.email === "camille@example.test");
+if (!member) {
+  member = await memberService.create({
+    firstName: "Camille", lastName: "Exemple", email: "camille@example.test", phone: null,
+    heldLevel: "N2", teachingLevel: null, qualifications: ["RIFAP"], lastCaci: "2030-01-01",
+    caciValidUntil: "2030-12-31", caciObservations: null, caciAttachmentData: null,
+    caciAttachmentName: null, photoData: null,
+  });
 }
+
+const startsOn = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+let outing = (await outingService.list()).find(value => value.location === "Sortie fictive — Houat" && value.startsOn === startsOn);
+if (!outing) outing = await outingService.create({
+  location: "Sortie fictive — Houat", startsOn, meetingTime: "07:30", diveTime: "09:00",
+  capacity: null, registrationDeadline: null, status: "published",
+  description: "Données de démonstration, à supprimer avant utilisation réelle.",
+  organizer: "Équipe fictive", divingDirector: "DP fictif",
+});
+await registrationService.register(outing.id, member.id, { blocks: "12 litres", travel: "À définir", comment: "Donnée de démonstration" });
+
+const token = randomBytes(32).toString("base64url");
+await sqliteSessionAuth(database).login(member.email!, token);
+console.log(`Sortie fictive : /inscriptions/${outing.registrationToken}`);
+console.log(`Connexion locale : http://localhost:${process.env.PORT ?? 3000} — jeton de session : ${token}`);
+database.close();

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties, FormEvent, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Action, SafetyView } from "../../packages/application/safety-sheets.ts";
@@ -80,11 +80,13 @@ const labelImages: Record<string, string> = {
   "Débutant": "Debutant.png", N1: "N1.png", PE40: "PE40.png", N2: "N2.png", PE60: "PE60.png", N3: "N3.png", "N4-GP": "N4.png", "N5-DP": "N5.png",
   E1: "E1.png", E2: "E2.png", MF1: "E3.png", MF2: "E4.png",
   RIFAP: "RIFAP.png", ANTEOR: "ANTEOR.png", Nitrox: "NxEl.png", "Nitrox confirmé": "NxCo.png",
-  "Permis BE": "PerBE.png", "Permis côtier": "PerBato.png",
+  "Permis BE": "PerBE2.png", "Permis côtier": "PerBato.png", "Permis hauturier": "PerHauturier.svg",
 };
 function MemberLabels({ member }: { member: Pick<MemberRecord, "heldLevel" | "teachingLevel" | "qualifications"> }) {
   const values = [member.teachingLevel ? null : member.heldLevel, member.teachingLevel, ...member.qualifications].filter((value): value is string => Boolean(value));
-  return <span className="member-labels">{values.map(value => labelImages[value] ? <img key={value} src={`/icones/${labelImages[value]}`} alt={value} title={value} /> : <span className="member-label-text" key={value}>{value}</span>)}</span>;
+  return <span className="member-labels">{values.map(value => labelImages[value]
+    ? <span className="member-label-button" key={value} title={value}><img src={`/icones/${labelImages[value]}`} alt={value} /></span>
+    : <span className="member-label-text" key={value}>{value}</span>)}</span>;
 }
 
 class RequestError extends Error {
@@ -556,18 +558,27 @@ function RegistrationPage({ token }: { token: string }) {
 function AppIcon() {
   const [icon, setIcon] = useState<string | null>(null);
   const [burst, setBurst] = useState<{ id: number; icon: string | null } | null>(null);
+  const navigationTimer = useRef<number | null>(null);
   useEffect(() => { void fetch(`${apiBaseUrl}/api/settings/icon`).then(response => response.json() as Promise<{ appIconData: string | null }>).then(settings => setIcon(settings.appIconData)).catch(() => undefined); }, []);
 
   function celebrate() {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (window.location.pathname !== "/") window.location.assign("/");
+      return;
+    }
     setBurst(previous => ({ id: (previous?.id ?? 0) + 1, icon }));
+    if (navigationTimer.current !== null) window.clearTimeout(navigationTimer.current);
+    navigationTimer.current = window.setTimeout(() => {
+      setBurst(null);
+      if (window.location.pathname !== "/") window.location.assign("/");
+    }, 900);
   }
 
   return <>
     <button className="app-icon" type="button" aria-label="Lancer des confettis" onClick={celebrate}>
       {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">YP</span>}
     </button>
-    {burst && <div className="logo-confetti" key={burst.id} aria-hidden="true" onAnimationEnd={() => setBurst(null)}>
+    {burst && <div className="logo-confetti" key={burst.id} aria-hidden="true">
       {Array.from({ length: 18 }, (_, index) => {
         const angle = (index / 17) * Math.PI / 2;
         const distance = 5 + (index % 4) * 2;
@@ -619,10 +630,15 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
   const [pending, setPending] = useState(false);
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setPending(true); setMessage("");
-    const response = await fetch(`${apiBaseUrl}/api/auth/${bootstrap ? "bootstrap" : "login"}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bootstrap ? { firstName, lastName, email, phone: null, heldLevel, teachingLevel: null, qualifications: [], lastCaci, caciValidUntil: null, caciObservations: "", caciAttachmentData: null, caciAttachmentName: null, photoData: null } : { email }) });
-    if (response.ok) onLogin();
-    else setMessage(response.status === 401 ? "Cette adresse e-mail ne correspond à aucun adhérent actif." : response.status === 409 ? "La base contient déjà un adhérent. Utilisez la connexion normale." : "Connexion indisponible.");
-    setPending(false);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/${bootstrap ? "bootstrap" : "login"}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bootstrap ? { firstName, lastName, email, phone: null, heldLevel, teachingLevel: null, qualifications: [], lastCaci, caciValidUntil: null, caciObservations: "", caciAttachmentData: null, caciAttachmentName: null, photoData: null } : { email }) });
+      if (response.ok) onLogin();
+      else setMessage(response.status === 401 ? "Cette adresse e-mail ne correspond à aucun adhérent actif." : response.status === 409 ? "La base contient déjà un adhérent. Utilisez la connexion normale." : "Connexion indisponible.");
+    } catch {
+      setMessage("Impossible de joindre l’API. Vérifiez la connexion et réessayez.");
+    } finally {
+      setPending(false);
+    }
   }
   return <main><h1>{bootstrap ? "Créer le premier adhérent" : "Connexion"}</h1><p>{bootstrap ? "Cette initialisation n’est disponible que si la base est vide." : "Utilisez l’adresse e-mail d’un adhérent actif."}</p><form onSubmit={login}>
     {bootstrap && <><label>Prénom<input value={firstName} onChange={event => setFirstName(event.target.value)} required /></label><label>Nom<input value={lastName} onChange={event => setLastName(event.target.value)} required /></label><label>Niveau de plongée<select value={heldLevel} onChange={event => setHeldLevel(event.target.value)} required>{FFESSM_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label><label>Date du CACI<input type="date" value={lastCaci} onChange={event => setLastCaci(event.target.value)} required /></label></>}

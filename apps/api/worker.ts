@@ -1,48 +1,36 @@
-import pg from "pg";
 import { createApi } from "./http.ts";
 import { members } from "../../packages/application/members.ts";
 import { commissions } from "../../packages/application/commissions.ts";
 import { outings } from "../../packages/application/outings.ts";
-import { postgresMemberStore } from "../../packages/persistence-postgres/member-store.ts";
-import { postgresCommissionStore } from "../../packages/persistence-postgres/commission-store.ts";
-import { postgresOutingStore } from "../../packages/persistence-postgres/outing-store.ts";
-import { authenticateSession, authenticateWith, createEmailSession, createRegistrationService, createSafetyService, createSettingsService, revokeSession, sessionMemberIdentity } from "./service.ts";
+import { registrations } from "../../packages/application/registrations.ts";
+import { safetySheets } from "../../packages/application/safety-sheets.ts";
+import { settings } from "../../packages/application/settings.ts";
+import { d1CommissionStore } from "../../packages/persistence-d1/commission-store.ts";
+import type { D1Database } from "../../packages/persistence-d1/database.ts";
+import { d1MemberStore } from "../../packages/persistence-d1/member-store.ts";
+import { d1OutingStore } from "../../packages/persistence-d1/outing-store.ts";
+import { d1RegistrationStore } from "../../packages/persistence-d1/registration-store.ts";
+import { d1SafetyStore } from "../../packages/persistence-d1/safety-store.ts";
+import { d1SessionAuth } from "../../packages/persistence-d1/session-auth.ts";
+import { d1SettingsStore } from "../../packages/persistence-d1/settings-store.ts";
 
-type Hyperdrive = { connectionString: string };
-type Env = { HYPERDRIVE: Hyperdrive; SAFETY_SIGNING_KEY: string; PREVIEW_SCHEMA: string; WEB_ORIGIN: string };
+type Env = { DB: D1Database; SAFETY_SIGNING_KEY: string; WEB_ORIGIN: string };
 
 async function digest(signingKey: string, data: unknown): Promise<string> {
-  const encoded = new TextEncoder().encode(JSON.stringify(data));
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(signingKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, encoded);
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(signingKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(JSON.stringify(data)));
   return [...new Uint8Array(signature)].map(value => value.toString(16).padStart(2, "0")).join("");
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (!env.SAFETY_SIGNING_KEY || env.SAFETY_SIGNING_KEY.length < 32) {
-      return new Response("SAFETY_SIGNING_KEY is not configured", { status: 500 });
-    }
-    if (!/^preview_pr_\d+$/.test(env.PREVIEW_SCHEMA)) {
-      return new Response("PREVIEW_SCHEMA is not configured", { status: 500 });
-    }
-    const connection = new URL(env.HYPERDRIVE.connectionString);
-    connection.searchParams.set("options", `-c search_path=\"${env.PREVIEW_SCHEMA}\",public`);
-    const pool = new pg.Pool({ connectionString: connection.toString(), max: 2 });
-    const service = createSafetyService(pool, data => digest(env.SAFETY_SIGNING_KEY, data));
-    const registrationService = createRegistrationService(pool);
-    const settingsService = createSettingsService(pool);
-    const memberService = members(postgresMemberStore(pool), () => new Date().toISOString(), () => crypto.randomUUID());
-    const commissionService = commissions(postgresCommissionStore(pool), () => new Date().toISOString(), () => crypto.randomUUID());
-    const outingService = outings(postgresOutingStore(pool), () => crypto.randomUUID(), "00000000-0000-0000-0000-000000000001");
-    const api = createApi(service, authenticateWith(pool), env.WEB_ORIGIN, memberService, commissionService, outingService, registrationService, settingsService, {
-      authenticate: authenticateSession(pool),
-      identity: sessionMemberIdentity(pool),
-      login: (email, token) => createEmailSession(pool, email, token, crypto.randomUUID()),
-      logout: token => revokeSession(pool, token),
-    });
+    if (!env.SAFETY_SIGNING_KEY || env.SAFETY_SIGNING_KEY.length < 32) return new Response("SAFETY_SIGNING_KEY is not configured", { status: 500 });
+    const sessionAuth = d1SessionAuth(env.DB);
+    const service = safetySheets({ store: d1SafetyStore(env.DB), now: () => new Date().toISOString(), id: () => crypto.randomUUID(), digest: data => digest(env.SAFETY_SIGNING_KEY, data) });
+    const api = createApi(service, sessionAuth.authenticate, env.WEB_ORIGIN, members(d1MemberStore(env.DB), () => new Date().toISOString(), () => crypto.randomUUID()),
+      commissions(d1CommissionStore(env.DB), () => new Date().toISOString(), () => crypto.randomUUID()),
+      outings(d1OutingStore(env.DB), () => crypto.randomUUID(), "00000000-0000-0000-0000-000000000001"),
+      registrations(d1RegistrationStore(env.DB), () => crypto.randomUUID()), settings(d1SettingsStore(env.DB)), sessionAuth);
     return api.fetch(request, env);
   },
 };
