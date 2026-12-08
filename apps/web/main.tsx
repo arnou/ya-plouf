@@ -630,10 +630,15 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
   const [pending, setPending] = useState(false);
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setPending(true); setMessage("");
-    const response = await fetch(`${apiBaseUrl}/api/auth/${bootstrap ? "bootstrap" : "login"}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bootstrap ? { firstName, lastName, email, phone: null, heldLevel, teachingLevel: null, qualifications: [], lastCaci, caciValidUntil: null, caciObservations: "", caciAttachmentData: null, caciAttachmentName: null, photoData: null } : { email }) });
-    if (response.ok) onLogin();
-    else setMessage(response.status === 401 ? "Cette adresse e-mail ne correspond à aucun adhérent actif." : response.status === 409 ? "La base contient déjà un adhérent. Utilisez la connexion normale." : "Connexion indisponible.");
-    setPending(false);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/${bootstrap ? "bootstrap" : "login"}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bootstrap ? { firstName, lastName, email, phone: null, heldLevel, teachingLevel: null, qualifications: [], lastCaci, caciValidUntil: null, caciObservations: "", caciAttachmentData: null, caciAttachmentName: null, photoData: null } : { email }) });
+      if (response.ok) onLogin();
+      else setMessage(response.status === 401 ? "Cette adresse e-mail ne correspond à aucun adhérent actif." : response.status === 409 ? "La base contient déjà un adhérent. Utilisez la connexion normale." : "Connexion indisponible.");
+    } catch {
+      setMessage("Impossible de joindre l’API. Vérifiez la connexion et réessayez.");
+    } finally {
+      setPending(false);
+    }
   }
   return <main><h1>{bootstrap ? "Créer le premier adhérent" : "Connexion"}</h1><p>{bootstrap ? "Cette initialisation n’est disponible que si la base est vide." : "Utilisez l’adresse e-mail d’un adhérent actif."}</p><form onSubmit={login}>
     {bootstrap && <><label>Prénom<input value={firstName} onChange={event => setFirstName(event.target.value)} required /></label><label>Nom<input value={lastName} onChange={event => setLastName(event.target.value)} required /></label><label>Niveau de plongée<select value={heldLevel} onChange={event => setHeldLevel(event.target.value)} required>{FFESSM_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label><label>Date du CACI<input type="date" value={lastCaci} onChange={event => setLastCaci(event.target.value)} required /></label></>}

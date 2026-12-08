@@ -34,6 +34,14 @@ export function createApi(
 ) {
   const api = new Hono<{ Variables: { actorId: string } }>();
   const root = "/api/sorties/:outingId/feuille-securite";
+  if (webOrigin) {
+    api.use("/api/*", cors({
+      origin: webOrigin,
+      credentials: true,
+      allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+      allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    }));
+  }
 
   api.get("/api/health", c => c.json({ status: "ok" }));
   api.post("/api/auth/login", bodyLimit({ maxSize: 4_096, onError: c => c.json({ error: "invalid_request" }, 413) }), async c => {
@@ -75,14 +83,6 @@ export function createApi(
     if (!settingsService) return c.json({ appIconData: null });
     return c.json({ appIconData: (await settingsService.get()).appIconData });
   });
-  if (webOrigin) {
-    api.use("/api/*", cors({
-      origin: webOrigin,
-      credentials: true,
-      allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
-      allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    }));
-  }
 
   api.use("/api/members", async (c, next) => {
     c.header("Cache-Control", "no-store");
