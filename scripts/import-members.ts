@@ -75,18 +75,65 @@ async function loadPhotoData(value: string, directory: string): Promise<string |
 function options() {
   const args = process.argv.slice(2);
   const value = (name: string, fallback: string) => args.includes(name) ? args[args.indexOf(name) + 1] ?? fallback : fallback;
-  return { file: value("--file", DEFAULT_FILE), api: value("--api", DEFAULT_API).replace(/\/$/, ""), photos: value("--photos", DEFAULT_PHOTOS), apply: args.includes("--apply"), force: args.includes("--force") };
+  return { file: value("--file", DEFAULT_FILE), api: value("--api", DEFAULT_API).replace(/\/$/, ""), photos: value("--photos", DEFAULT_PHOTOS), email: value("--email", ""), apply: args.includes("--apply"), force: args.includes("--force") };
 }
 
+let sessionCookie: string | undefined;
 async function request<T>(api: string, path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${api}${path}`, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
+  const headers = new Headers(init?.headers);
+  headers.set("Content-Type", "application/json");
+  if (sessionCookie) headers.set("Cookie", sessionCookie);
+  const response = await fetch(`${api}${path}`, { ...init, headers });
   if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+  const cookie = response.headers.get("set-cookie");
+  if (cookie) sessionCookie = cookie.split(";")[0];
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 
-const { file, api, photos, apply, force } = options();
+const { file, api, photos, email, apply, force } = options();
 const rows = parseCsv(await readFile(file, "utf8"));
-const existing = apply ? await request<ExistingMember[]>(api, "/api/members?includeArchived=true") : [];
+let existing: ExistingMember[] = [];
+if (apply && email) {
+  await request(api, "/api/auth/login", { method: "POST", body: JSON.stringify({ email }) });
+  existing = await request<ExistingMember[]>(api, "/api/members?includeArchived=true");
+} else if (apply) {
+  try {
+    existing = await request<ExistingMember[]>(api, "/api/members?includeArchived=true");
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith("401 ")) throw error;
+    const firstMember = rows.find(row => row.Prenom?.trim() && row.Nom?.trim() && row.Email?.trim());
+    if (!firstMember) throw new Error("Base vide : aucune ligne avec prénom, nom et adresse e-mail pour créer le premier adhérent. Utiliser --email si la base contient déjà des adhérents.");
+    const text = normalized(firstMember.Qualifications ?? "").replaceAll('"', "");
+    const qualification = qualificationData(text);
+    const validUntil = (date: string) => {
+      const parsed = new Date(`${date}T00:00:00Z`);
+      if (Number.isNaN(parsed.valueOf())) return null;
+      parsed.setUTCFullYear(parsed.getUTCFullYear() + 1);
+      parsed.setUTCDate(parsed.getUTCDate() - 1);
+      return parsed.toISOString().slice(0, 10);
+    };
+    try {
+      await request(api, "/api/auth/bootstrap", { method: "POST", body: JSON.stringify({
+        firstName: firstMember.Prenom.trim(), lastName: firstMember.Nom.trim(), email: firstMember.Email.trim(),
+        phone: firstMember.Telephone?.trim() || null, heldLevel: qualification.heldLevel,
+        teachingLevel: qualification.teachingLevel, qualifications: qualification.qualifications,
+        lastCaci: firstMember["Date CACI"]?.trim() || DEFAULT_CACI,
+        caciValidUntil: validUntil(firstMember["Date CACI"]?.trim() || DEFAULT_CACI),
+        caciObservations: "Import initial — date CACI à vérifier.", photoData: await loadPhotoData(firstMember.Photo?.trim() ?? "", photos),
+      }) });
+      console.log(`Premier adhérent créé via bootstrap : ${firstMember.Prenom.trim()} ${firstMember.Nom.trim()}`);
+    } catch (bootstrapError) {
+      if (!(bootstrapError instanceof Error) || !bootstrapError.message.startsWith("409 ")) throw bootstrapError;
+      try {
+        await request(api, "/api/auth/login", { method: "POST", body: JSON.stringify({ email: firstMember.Email.trim() }) });
+        console.log(`Base déjà initialisée : connexion avec ${firstMember.Email.trim()}.`);
+      } catch {
+        throw new Error(`Le bootstrap indique que la base n'est pas vide, mais ${firstMember.Email.trim()} ne peut pas se connecter. Relancer avec --email <courriel d'un adhérent actif>.`);
+      }
+    }
+    existing = await request<ExistingMember[]>(api, "/api/members?includeArchived=true");
+  }
+}
 let imported = 0, skipped = 0, invalid = 0;
 
 for (const [index, row] of rows.entries()) {

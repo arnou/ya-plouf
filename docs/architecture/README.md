@@ -2,11 +2,11 @@
 
 ## Principes
 
-- Le domaine reste indépendant de PostgreSQL, Hono, React et de tout
+- Le domaine reste indépendant de SQLite, D1, Hono, React et de tout
   fournisseur cloud.
 - L'API HTTP porte les cas d'usage ; elle ne contient pas de règles métier
   dispersées dans les contrôleurs.
-- PostgreSQL est le stockage de référence du développement local.
+- SQLite est le stockage du développement local et de l’auto-hébergement.
 - L'interface React/Vite consomme l'API et reste remplaçable.
 - La connexion par e-mail est portée par l'API ; les permissions avancées ne
   doivent pas contaminer le domaine des adhérents.
@@ -19,7 +19,8 @@ apps/api/                       # API HTTP
 packages/domain/                # règles de l'adhérent
 packages/application/           # cas d'usage et ports
 packages/contracts/             # schémas d'entrée et de sortie
-packages/persistence-postgres/  # adaptateur PostgreSQL
+packages/persistence-sqlite/   # adaptateur SQLite local
+packages/persistence-d1/       # adaptateur Cloudflare D1 (à implémenter)
 ```
 
 Le référentiel adhérents et les commissions sont implémentés. La feuille de
@@ -70,6 +71,7 @@ première fiche lorsque la base est vide.
 
 ## Déploiement
 
-Docker Compose et PostgreSQL restent la cible locale. La connexion actuelle par
-e-mail sans mot de passe est destinée au développement ou à un réseau de
-confiance uniquement.
+Podman lance une image applicative avec une base SQLite sur volume persistant ;
+Compose reste disponible comme raccourci. Le Worker Cloudflare utilise D1. La
+connexion actuelle par e-mail sans mot de passe est destinée au développement
+ou à un réseau de confiance uniquement.
