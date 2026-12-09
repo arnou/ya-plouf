@@ -16,28 +16,21 @@ import { commissionInputSchema, commissionMemberInputSchema } from "../../packag
 import { outingInputSchema } from "../../packages/contracts/outing.ts";
 import { memberInputSchema, memberUpdateSchema } from "../../packages/contracts/member.ts";
 import { mutationSchema, uuid } from "../../packages/contracts/safety-sheet.ts";
+import type { MemberAccountStore } from "../../packages/application/member-accounts.ts";
 
 type Auth = (token: string) => Promise<string | null>;
 type SessionAuth = {
-  authenticate(token: string): Promise<string | null>;
-  identity(token: string): Promise<{ id: string; name: string } | null>;
-  login(email: string, token: string): Promise<boolean>;
-  logout(token: string): Promise<void>;
+  authenticate(request: Request): Promise<string | null>;
+  session(request: Request): Promise<{ authenticated: true; authorized: boolean; userId: string; name: string; email: string; emailVerified: boolean; role: string; members: Array<{ id: string; firstName: string; lastName: string }> } | null>;
+  identity(request: Request): Promise<{ id: string; userId: string; name: string; email: string; emailVerified: boolean; role: string; members: Array<{ id: string; firstName: string; lastName: string }> } | null>;
 };
 
-function cookie(request: Request, name: string) {
-  return request.headers.get("Cookie")?.split(";").map(value => value.trim()).find(value => value.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;
-}
-
-function sessionCookie(value: string, requestUrl: string, webOrigin?: string, maxAge = 28_800) {
-  const secure = new URL(requestUrl).protocol === "https:";
-  const crossSite = Boolean(webOrigin && new URL(webOrigin).hostname !== new URL(requestUrl).hostname);
-  const sameSite = crossSite && secure ? "None" : "Lax";
-  return `ya_plouf_session=${value}; HttpOnly; Path=/; SameSite=${sameSite}; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
-}
+type AuthMethods = { google: boolean; magicLink: boolean; bootstrap: boolean; preview?: boolean };
+type AuthHandler = (request: Request) => Promise<Response>;
+type BootstrapAdmin = (input: { memberId: string; email: string; id: string; now: string }) => Promise<{ userId: string } | null>;
 
 export function createApi(
-  service: ReturnType<typeof safetySheets>, authenticate: Auth, webOrigin?: string, memberService?: MemberService, commissionService?: CommissionService, outingService?: OutingService, registrationService?: RegistrationService, settingsService?: SettingsService, sessionAuth?: SessionAuth,
+  service: ReturnType<typeof safetySheets>, authenticate: Auth, webOrigin?: string, memberService?: MemberService, commissionService?: CommissionService, outingService?: OutingService, registrationService?: RegistrationService, settingsService?: SettingsService, sessionAuth?: SessionAuth, authHandler?: AuthHandler, authMethods: AuthMethods = { google: false, magicLink: false, bootstrap: false }, bootstrapAdmin?: BootstrapAdmin, bootstrapAdminToken?: string, memberAccountStore?: MemberAccountStore, previewMode = false,
 ) {
   const api = new Hono<{ Variables: { actorId: string } }>();
   const root = "/api/sorties/:outingId/feuille-securite";
@@ -45,12 +38,13 @@ export function createApi(
     api.use("/api/*", cors({
       origin: webOrigin,
       credentials: true,
-      allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+      allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-Ya-Plouf-Member"],
       allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     }));
     api.use("/api/*", async (c, next) => {
       const unsafeMethod = ["POST", "PUT", "PATCH", "DELETE"].includes(c.req.method);
-      if (unsafeMethod && cookie(c.req.raw, "ya_plouf_session") && c.req.header("Origin") !== webOrigin) {
+      const hasAuthCookie = c.req.header("Cookie")?.split(";").some(value => /^(?:__Secure-)?ya-plouf\./.test(value.trim())) ?? false;
+      if (unsafeMethod && hasAuthCookie && c.req.header("Origin") !== webOrigin) {
         return c.json({ error: "invalid_origin" }, 403);
       }
       return next();
@@ -58,39 +52,84 @@ export function createApi(
   }
 
   api.get("/api/health", c => c.json({ status: "ok" }));
-  api.post("/api/auth/login", bodyLimit({ maxSize: 4_096, onError: c => c.json({ error: "invalid_request" }, 413) }), async c => {
+  api.get("/api/auth/methods", c => c.json({ ...authMethods, preview: previewMode, bootstrap: Boolean(bootstrapAdmin && bootstrapAdminToken) }));
+  if (previewMode) {
+    api.post("/api/auth/preview-login", c => {
+      const secure = new URL(c.req.url).protocol === "https:";
+      c.header("Set-Cookie", `ya-plouf.preview_session=enabled; HttpOnly; Path=/; SameSite=None; Max-Age=28800${secure ? "; Secure" : ""}`);
+      return c.json({ authenticated: true });
+    });
+    api.post("/api/auth/preview-logout", c => {
+      const secure = new URL(c.req.url).protocol === "https:";
+      c.header("Set-Cookie", `ya-plouf.preview_session=; HttpOnly; Path=/; SameSite=None; Max-Age=0${secure ? "; Secure" : ""}`);
+      return c.json({ authenticated: false });
+    });
+  }
+  api.get("/api/session", async c => {
     if (!sessionAuth) return c.json({ error: "not_available" }, 503);
-    const body = await c.req.json().catch(() => null) as { email?: unknown } | null;
-    const email = typeof body?.email === "string" ? body.email.trim() : "";
-    if (!email || email.length > 320) return c.json({ error: "invalid_request" }, 400);
-    const token = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
-    if (!(await sessionAuth.login(email, token))) return c.json({ error: "unauthenticated" }, 401);
-    c.header("Set-Cookie", sessionCookie(token, c.req.url, webOrigin));
-    return c.json({ authenticated: true });
+    const session = await sessionAuth.session(c.req.raw);
+    if (!session) return c.json({ error: "unauthenticated" }, 401);
+    return c.json(session);
   });
-  api.post("/api/auth/bootstrap", bodyLimit({ maxSize: 8_000_000, onError: c => c.json({ error: "payload_too_large" }, 413) }), async c => {
-    if (!sessionAuth || !memberService) return c.json({ error: "not_available" }, 503);
-    if ((await memberService.list(true)).length > 0) return c.json({ error: "bootstrap_unavailable" }, 409);
-    const input = memberInputSchema.safeParse(await c.req.json().catch(() => null));
-    if (!input.success || !input.data.email) return c.json({ error: "invalid_request" }, 400);
-    const member = await memberService.create(input.data);
-    const token = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
-    if (!(await sessionAuth.login(input.data.email, token))) return c.json({ error: "unauthenticated" }, 401);
-    c.header("Set-Cookie", sessionCookie(token, c.req.url, webOrigin));
-    return c.json(member, 201);
-  });
-  api.get("/api/auth/session", async c => {
-    if (!sessionAuth || !(await sessionAuth.authenticate(cookie(c.req.raw, "ya_plouf_session") ?? ""))) return c.json({ error: "unauthenticated" }, 401);
-    return c.json({ authenticated: true });
-  });
-  api.post("/api/auth/logout", async c => {
-    if (sessionAuth) {
-      const token = cookie(c.req.raw, "ya_plouf_session");
-      if (token) await sessionAuth.logout(token);
+  api.post("/api/auth/bootstrap-admin", bodyLimit({ maxSize: 16_384, onError: c => c.json({ error: "invalid_request" }, 413) }), async c => {
+    if (!bootstrapAdmin || !bootstrapAdminToken || !memberService) return c.json({ error: "not_available" }, 503);
+    const identity = await sessionAuth?.session(c.req.raw);
+    if (!identity || !identity.emailVerified) return c.json({ error: "verified_account_required" }, 401);
+    const body = await c.req.json().catch(() => null) as { setupToken?: unknown; memberId?: unknown; member?: unknown } | null;
+    if (typeof body?.setupToken !== "string" || !(await secureEqual(body.setupToken, bootstrapAdminToken))) return c.json({ error: "unauthenticated" }, 401);
+    const existingMembers = await memberService.list(false);
+    let memberId = typeof body.memberId === "string" ? body.memberId : "";
+    if (existingMembers.length === 0) {
+      const input = memberInputSchema.safeParse(body.member);
+      if (!input.success || input.data.email?.toLowerCase() !== identity.email.toLowerCase()) return c.json({ error: "invalid_request" }, 400);
+      memberId = (await memberService.create(input.data)).id;
     }
-    c.header("Set-Cookie", sessionCookie("", c.req.url, webOrigin, 0));
-    return c.json({ authenticated: false });
+    const member = existingMembers.find(value => value.id === memberId) ?? (existingMembers.length === 0 ? await memberService.get(memberId).catch(() => null) : null);
+    if (!member || member.email?.toLowerCase() !== identity.email.toLowerCase()) return c.json({ error: "invalid_request" }, 400);
+    const created = await bootstrapAdmin({ memberId, email: identity.email, id: identity.userId, now: new Date().toISOString() });
+    if (!created) return c.json({ error: "bootstrap_unavailable" }, 409);
+    return c.json({ initialized: true, userId: created.userId }, 201);
   });
+  api.post("/api/auth/bootstrap-options", bodyLimit({ maxSize: 2_048, onError: c => c.json({ error: "invalid_request" }, 413) }), async c => {
+    if (!memberService || !bootstrapAdminToken || !sessionAuth) return c.json({ error: "not_available" }, 503);
+    const identity = await sessionAuth.session(c.req.raw);
+    const body = await c.req.json().catch(() => null) as { setupToken?: unknown } | null;
+    if (!identity?.emailVerified || typeof body?.setupToken !== "string" || !(await secureEqual(body.setupToken, bootstrapAdminToken))) return c.json({ error: "unauthenticated" }, 401);
+    if (await memberService.list(false).then(members => members.length === 0)) return c.json({ members: [] });
+    const members = await memberService.list(false);
+    return c.json({ members: members.filter(member => member.email?.toLowerCase() === identity.email.toLowerCase()).map(({ id, firstName, lastName }) => ({ id, firstName, lastName })) });
+  });
+  api.post("/api/auth/redeem-invitation", bodyLimit({ maxSize: 4_096, onError: c => c.json({ error: "invalid_request" }, 413) }), async c => {
+    if (!sessionAuth) return c.json({ error: "not_available" }, 503);
+    const identity = await sessionAuth.session(c.req.raw);
+    if (!identity || !identity.emailVerified) return c.json({ error: "verified_account_required" }, 401);
+    const body = await c.req.json().catch(() => null) as { token?: unknown } | null;
+    if (typeof body?.token !== "string" || body.token.length < 32 || body.token.length > 256) return c.json({ error: "invalid_invitation" }, 400);
+    if (!memberAccountStore) return c.json({ error: "not_available" }, 503);
+    const tokenDigest = await digestToken(body.token);
+    const member = await memberAccountStore?.redeemInvitation({ tokenDigest, userId: identity.userId, email: identity.email, now: new Date().toISOString() });
+    return member ? c.json({ linked: true, member }, 200) : c.json({ error: "invitation_invalid_or_expired" }, 409);
+  });
+  api.post("/api/admin/invitations", bodyLimit({ maxSize: 4_096, onError: c => c.json({ error: "invalid_request" }, 413) }), async c => {
+    if (!sessionAuth || !memberAccountStore) return c.json({ error: "not_available" }, 503);
+    const identity = await sessionAuth.identity(c.req.raw);
+    if (!identity) return c.json({ error: "unauthenticated" }, 401);
+    if (identity.role !== "admin") return c.json({ error: "forbidden" }, 403);
+    const body = await c.req.json().catch(() => null) as { memberId?: unknown } | null;
+    const memberId = uuid.safeParse(body?.memberId);
+    if (!memberId.success) return c.json({ error: "invalid_request" }, 400);
+    const member = await memberService?.get(memberId.data);
+    if (!member?.email || member.status !== "active") return c.json({ error: "member_unavailable" }, 404);
+    const token = `${crypto.randomUUID().replaceAll("-", "")}${crypto.randomUUID().replaceAll("-", "")}`;
+    const now = new Date();
+    const created = await memberAccountStore.createInvitation({
+      tokenDigest: await digestToken(token), memberId: member.id, email: member.email,
+      createdBy: identity.userId, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+    });
+    if (!created) return c.json({ error: "member_already_linked_or_unavailable" }, 409);
+    return c.json({ token, memberId: member.id, email: member.email, expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString() }, 201);
+  });
+  if (authHandler) api.all("/api/auth/*", c => authHandler(c.req.raw));
   api.get("/api/settings/icon", async c => {
     if (!settingsService) return c.json({ appIconData: null });
     return c.json({ appIconData: (await settingsService.get()).appIconData });
@@ -101,17 +140,20 @@ export function createApi(
     return next();
   });
   api.use("/api/members", async (c, next) => {
-    if (!sessionAuth || !(await sessionAuth.authenticate(cookie(c.req.raw, "ya_plouf_session") ?? ""))) return c.json({ error: "unauthenticated" }, 401);
+    if (!sessionAuth || !(await sessionAuth.authenticate(c.req.raw))) return c.json({ error: "unauthenticated" }, 401);
+    if (["POST", "PATCH", "DELETE"].includes(c.req.method) && (await sessionAuth.session(c.req.raw))?.role !== "admin") return c.json({ error: "forbidden" }, 403);
     return next();
   });
   api.use("/api/members/*", async (c, next) => {
-    if (!sessionAuth || !(await sessionAuth.authenticate(cookie(c.req.raw, "ya_plouf_session") ?? ""))) return c.json({ error: "unauthenticated" }, 401);
+    if (!sessionAuth || !(await sessionAuth.authenticate(c.req.raw))) return c.json({ error: "unauthenticated" }, 401);
+    if (["POST", "PATCH", "DELETE"].includes(c.req.method) && (await sessionAuth.session(c.req.raw))?.role !== "admin") return c.json({ error: "forbidden" }, 403);
     return next();
   });
 
   api.use("/api/settings", async (c, next) => {
     c.header("Cache-Control", "no-store");
-    if (!sessionAuth || !(await sessionAuth.authenticate(cookie(c.req.raw, "ya_plouf_session") ?? ""))) return c.json({ error: "unauthenticated" }, 401);
+    if (!sessionAuth || !(await sessionAuth.authenticate(c.req.raw))) return c.json({ error: "unauthenticated" }, 401);
+    if (["POST", "PATCH", "DELETE"].includes(c.req.method) && (await sessionAuth.session(c.req.raw))?.role !== "admin") return c.json({ error: "forbidden" }, 403);
     return next();
   });
   api.get("/api/settings", async c => {
@@ -161,7 +203,7 @@ export function createApi(
 
   api.post("/api/members/:memberId/caci/validate", async c => {
     if (!memberService || !sessionAuth) return c.json({ error: "not_available" }, 503);
-    const identity = await sessionAuth.identity(cookie(c.req.raw, "ya_plouf_session") ?? "");
+    const identity = await sessionAuth.identity(c.req.raw);
     if (!identity) return c.json({ error: "unauthenticated" }, 401);
     const memberId = uuid.safeParse(c.req.param("memberId"));
     if (!memberId.success) return c.json({ error: "invalid_request" }, 400);
@@ -186,22 +228,26 @@ export function createApi(
     return next();
   });
   api.use("/api/commissions", async (c, next) => {
-    if (!sessionAuth || !(await sessionAuth.authenticate(cookie(c.req.raw, "ya_plouf_session") ?? ""))) return c.json({ error: "unauthenticated" }, 401);
+    if (!sessionAuth || !(await sessionAuth.authenticate(c.req.raw))) return c.json({ error: "unauthenticated" }, 401);
+    if (["POST", "PATCH", "DELETE"].includes(c.req.method) && (await sessionAuth.session(c.req.raw))?.role !== "admin") return c.json({ error: "forbidden" }, 403);
     return next();
   });
   api.use("/api/commissions/*", async (c, next) => {
-    if (!sessionAuth || !(await sessionAuth.authenticate(cookie(c.req.raw, "ya_plouf_session") ?? ""))) return c.json({ error: "unauthenticated" }, 401);
+    if (!sessionAuth || !(await sessionAuth.authenticate(c.req.raw))) return c.json({ error: "unauthenticated" }, 401);
+    if (["POST", "PATCH", "DELETE"].includes(c.req.method) && (await sessionAuth.session(c.req.raw))?.role !== "admin") return c.json({ error: "forbidden" }, 403);
     return next();
   });
 
   api.use("/api/sorties", async (c, next) => { c.header("Cache-Control", "no-store"); return next(); });
   api.use("/api/sorties/*", async (c, next) => { c.header("Cache-Control", "no-store"); return next(); });
   api.use("/api/sorties", async (c, next) => {
-    if (!sessionAuth || !(await sessionAuth.authenticate(cookie(c.req.raw, "ya_plouf_session") ?? ""))) return c.json({ error: "unauthenticated" }, 401);
+    if (!sessionAuth || !(await sessionAuth.authenticate(c.req.raw))) return c.json({ error: "unauthenticated" }, 401);
+    if (["POST", "PATCH", "DELETE"].includes(c.req.method) && (await sessionAuth.session(c.req.raw))?.role !== "admin") return c.json({ error: "forbidden" }, 403);
     return next();
   });
-  api.use("/api/sorties/:outingId", async (c, next) => {
-    if (!sessionAuth || !(await sessionAuth.authenticate(cookie(c.req.raw, "ya_plouf_session") ?? ""))) return c.json({ error: "unauthenticated" }, 401);
+  api.use("/api/sorties/*", async (c, next) => {
+    if (!sessionAuth || !(await sessionAuth.authenticate(c.req.raw))) return c.json({ error: "unauthenticated" }, 401);
+    if (["POST", "PATCH", "DELETE"].includes(c.req.method) && (await sessionAuth.session(c.req.raw))?.role !== "admin") return c.json({ error: "forbidden" }, 403);
     return next();
   });
   api.get("/api/sorties", async c => {
@@ -250,12 +296,12 @@ export function createApi(
   });
 
   api.use("/api/inscriptions/*", async (c, next) => {
-    if (!sessionAuth || !(await sessionAuth.authenticate(cookie(c.req.raw, "ya_plouf_session") ?? ""))) return c.json({ error: "unauthenticated" }, 401);
+    if (!sessionAuth || !(await sessionAuth.authenticate(c.req.raw))) return c.json({ error: "unauthenticated" }, 401);
     return next();
   });
   api.get("/api/inscriptions/:token", async c => {
     if (!registrationService || !sessionAuth) return c.json({ error: "not_available" }, 503);
-    const identity = await sessionAuth.identity(cookie(c.req.raw, "ya_plouf_session") ?? "");
+    const identity = await sessionAuth.identity(c.req.raw);
     if (!identity) return c.json({ error: "unauthenticated" }, 401);
     const token = c.req.param("token");
     const outing = await outingService?.getByRegistrationToken?.(token);
@@ -264,7 +310,7 @@ export function createApi(
   });
   api.post("/api/inscriptions/:token", bodyLimit({ maxSize: 16_384, onError: c => c.json({ error: "invalid_request" }, 413) }), async c => {
     if (!registrationService || !sessionAuth) return c.json({ error: "not_available" }, 503);
-    const identity = await sessionAuth.identity(cookie(c.req.raw, "ya_plouf_session") ?? "");
+    const identity = await sessionAuth.identity(c.req.raw);
     const token = c.req.param("token");
     const outing = await outingService?.getByRegistrationToken?.(token);
     if (!identity || !outing) return c.json({ error: "not_found" }, 404);
@@ -367,4 +413,19 @@ export function createApi(
   });
 
   return api;
+}
+
+async function secureEqual(left: string, right: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [leftHash, rightHash] = await Promise.all([left, right].map(value => crypto.subtle.digest("SHA-256", encoder.encode(value))));
+  const leftBytes = new Uint8Array(leftHash);
+  const rightBytes = new Uint8Array(rightHash);
+  let difference = 0;
+  for (let index = 0; index < leftBytes.length; index += 1) difference |= leftBytes[index]! ^ rightBytes[index]!;
+  return difference === 0;
+}
+
+async function digestToken(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }

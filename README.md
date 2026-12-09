@@ -10,9 +10,10 @@ et leurs commissions.
 
 Le MVP couvre la création, la consultation, la recherche, la modification,
 l'archivage et la réactivation des fiches adhérents, ainsi que la création des
-commissions et le rattachement des adhérents avec un rôle facultatif. Une
-connexion simple par adresse e-mail protège maintenant ces fonctions ; elle ne
-constitue pas encore une authentification adaptée à la production.
+commissions et le rattachement des adhérents avec un rôle facultatif. Better
+Auth gère les sessions. Google OAuth est configurable ; l'envoi des liens
+magiques attend le choix d'un fournisseur e-mail. L'accès applicatif nécessite
+un rattachement explicite par invitation à une fiche adhérent.
 
 La gestion des sorties, les formulaires d’inscription et une première feuille
 de sécurité sont également disponibles. Le mode hors ligne, les formations et
@@ -46,6 +47,13 @@ n’est nécessaire.
 ## Développer
 
 Avec Node.js 22.19 ou supérieur, définir `SAFETY_SIGNING_KEY` et, facultativement, `DATABASE_PATH` (par défaut `./data/ya-plouf.db`). Le serveur crée et migre automatiquement la base SQLite au démarrage.
+
+Pour activer Google OAuth, définir `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`BETTER_AUTH_SECRET` (au moins 32 caractères), `BETTER_AUTH_URL` et `WEB_ORIGIN`.
+L'URL de rappel Google est `<BETTER_AUTH_URL>/api/auth/callback/google`.
+La première attribution administrateur nécessite aussi
+`BOOTSTRAP_ADMIN_TOKEN`. Ne pas activer `PREVIEW_AUTH_MODE` hors des previews
+éphémères prévues par le workflow GitHub.
 
 ```sh
 npm ci

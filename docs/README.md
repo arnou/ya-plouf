@@ -2,8 +2,9 @@
 
 La documentation décrit le MVP livré : la gestion des adhérents et des
 commissions. Une première gestion des sorties est également disponible ; les
-inscriptions constituent la prochaine étape. Une connexion simple par e-mail
-est disponible, mais les permissions avancées restent à construire.
+inscriptions constituent la prochaine étape. Better Auth et les rattachements
+explicites par invitation protègent l'accès ; l'envoi des liens magiques et les
+permissions fines par rôle restent à compléter.
 
 ## Lire dans cet ordre
 

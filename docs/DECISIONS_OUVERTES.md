@@ -17,7 +17,7 @@
 
 ## Après le MVP
 
-- [ ] Authentification, sessions, rôles et permissions.
+- [ ] Permissions fines par rôle (organisateur, DP, formation, trésorerie).
 - [ ] Règles de validité du CACI selon le contexte applicable.
 - [ ] Sorties, inscriptions et intégration de la feuille de sécurité prototype.
 - [ ] Mode hors ligne réservé au DP.
@@ -27,8 +27,12 @@
 ## Décisions prises pour repartir simplement
 
 - [x] Le premier objectif est le référentiel des adhérents.
-- [x] Une connexion simple par e-mail protège le MVP ; elle reste insuffisante
-  pour une exposition en production.
+- [x] Better Auth gère les sessions ; Google OAuth est configurable et les
+  liens magiques attendent le choix d'un fournisseur d'e-mail.
+- [x] Un compte n'accède aux données qu'après rattachement explicite par
+  invitation à usage unique, sans déduire le membre depuis l'e-mail seul.
+- [x] Les previews PR peuvent utiliser un compte de démonstration public sur
+  une base fictive isolée et réinitialisée automatiquement.
 - [x] Les fiches archivées sont conservées et réactivables.
 - [x] Le niveau détenu est distinct d'un niveau en préparation.
 - [x] La date du CACI est obligatoire ; sa fin de validité est préremplie à un

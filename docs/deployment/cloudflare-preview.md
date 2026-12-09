@@ -23,9 +23,12 @@ ne sont pas déployées.
 
 Le workflow `.github/workflows/preview.yml` supprime l’éventuelle base D1 de
 la PR, en crée une nouvelle en région Europe, applique les migrations de
-`migrations/sqlite/`, construit et déploie le frontend puis le Worker. Il
-exécute ensuite un parcours de démarrage et de connexion sur D1, puis efface
-les données fictives afin que la preview soit rendue vierge.
+`migrations/sqlite/`, construit et déploie le frontend puis le Worker. La
+preview active un bouton de connexion de démonstration et un rôle administrateur
+sur des données fictives. L'accès est ouvert à toute personne disposant de
+l'URL ; la base est isolée par PR et remise à zéro après le contrôle automatisé.
+Cette option n'est activée que dans le fichier de configuration temporaire du
+workflow.
 
 À la fermeture de la PR, le workflow supprime la base D1, le Worker et le
 déploiement Pages associés. Si un workflow est interrompu avant le nettoyage,

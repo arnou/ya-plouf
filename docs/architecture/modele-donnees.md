@@ -159,16 +159,19 @@ associations (`ON DELETE CASCADE`), mais ne supprime pas les adhérents.
 
 ## Comptes de connexion
 
-### `app_user` et `app_session`
+### Comptes Better Auth et rattachements
 
-`app_user` contient un UUID et une adresse e-mail nullable. Un index unique
-insensible à la casse porte sur l’e-mail lorsqu’il est renseigné.
-`app_session` stocke le condensat du jeton, l’utilisateur associé et son
-expiration. Le jeton en clair n’est pas stocké.
+`app_user` décrit le compte applicatif et son rôle global (`admin` ou
+`member`). Better Auth stocke les identités externes, sessions et jetons
+temporaires dans `auth_account`, `auth_session` et `auth_verification`.
+`member_account` relie explicitement un compte à une ou plusieurs fiches. Le
+rattachement n'est jamais déduit de l'adresse e-mail seule.
 
-Dans l’authentification actuelle, l’adresse e-mail relie l’utilisateur à un
-adhérent actif. Il n’existe pas encore de relation `member_id` directe dans
-`app_user`, ni de table de rôles ou permissions.
+`member_invitation` conserve uniquement le condensat du jeton, la fiche
+ciblée, l'adresse e-mail attendue, les dates de validité et les informations
+d'usage. La validité est de 24 heures et le rattachement exige un compte dont
+l'adresse est vérifiée. Les profils d'une même famille peuvent partager un
+compte en utilisant une invitation distincte pour chaque fiche.
 
 ## Sorties et inscriptions
 

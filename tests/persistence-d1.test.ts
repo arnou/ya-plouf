@@ -5,6 +5,7 @@ import test from "node:test";
 import { safetySheets } from "../packages/application/safety-sheets.ts";
 import type { D1Database, D1PreparedStatement, D1Result } from "../packages/persistence-d1/database.ts";
 import { d1MemberStore } from "../packages/persistence-d1/member-store.ts";
+import { d1MemberAccountStore } from "../packages/persistence-d1/member-account-store.ts";
 import { d1OutingStore } from "../packages/persistence-d1/outing-store.ts";
 import { d1RegistrationStore } from "../packages/persistence-d1/registration-store.ts";
 import { d1SafetyStore } from "../packages/persistence-d1/safety-store.ts";
@@ -101,4 +102,31 @@ test("les adaptateurs D1 partagent le schéma SQLite et gardent les inscriptions
   const initialized = await safety.mutate(outingId, directorId, randomUUID(), preview.token, { kind: "initialize" });
   assert.equal(initialized.revision, 1);
   assert.equal((await safety.view(outingId, directorId)).participants.length, 2);
+});
+
+test("l'adaptateur D1 lie une fiche explicite au compte vérifié et permet les comptes famille", async t => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  t.after(() => sqlite.close());
+  await migrateSqliteDatabase(sqlite, new URL("../migrations/sqlite/", import.meta.url));
+  const db = new LocalD1(sqlite);
+  const store = d1MemberAccountStore(db);
+  const now = "2030-01-01T00:00:00.000Z";
+  const firstId = randomUUID();
+  const secondId = randomUUID();
+  const memberStore = d1MemberStore(db);
+  const profile = { email: "famille@example.test", phone: null, heldLevel: "N1", teachingLevel: null, qualifications: [], lastCaci: null, caciValidUntil: null, caciObservations: null, caciAttachmentData: null, caciAttachmentName: null, photoData: null };
+  await memberStore.create(firstId, { ...profile, firstName: "Camille", lastName: "Famille" }, now);
+  await memberStore.create(secondId, { ...profile, firstName: "Alex", lastName: "Famille" }, now);
+  const userId = randomUUID();
+  sqlite.prepare(`INSERT INTO app_user (id, email, name, email_verified, created_at, updated_at, role)
+    VALUES (?, ?, ?, 1, ?, ?, 'member')`).run(userId, profile.email, "Famille", now, now);
+  assert.deepEqual(await store.bootstrapAdmin({ memberId: firstId, email: profile.email, id: userId, now }), {
+    userId, member: { id: firstId, firstName: "Camille", lastName: "Famille" },
+  });
+  assert.equal(await store.createInvitation({ tokenDigest: "family-invite-digest", memberId: secondId, email: profile.email, expiresAt: "2030-01-02T00:00:00.000Z", createdAt: now, createdBy: userId }), true);
+  assert.deepEqual(await store.redeemInvitation({ tokenDigest: "family-invite-digest", userId, email: profile.email, now }), {
+    id: secondId, firstName: "Alex", lastName: "Famille",
+  });
+  assert.equal((await store.membersForUser(userId)).length, 2);
 });
