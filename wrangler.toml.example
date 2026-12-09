@@ -12,5 +12,6 @@ migrations_dir = "migrations/sqlite"
 
 [vars]
 WEB_ORIGIN = "https://pr-0.ya-plouf.pages.dev"
+PREVIEW_AUTH_MODE = "false"
 
 # SAFETY_SIGNING_KEY doit être ajouté avec `wrangler secret put`.

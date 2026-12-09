@@ -23,12 +23,12 @@ réactiver une fiche adhérent. Une fiche contient l'identité, des coordonnées
 facultatives, le niveau détenu, les qualifications complémentaires et la date
 du dernier CACI. Les adhérents archivés restent conservés.
 
-Les permissions avancées, les sorties et les inscriptions sont reportées. Une
-connexion simple par adresse e-mail protège désormais le MVP. Une feuille de sécurité existe comme prototype
-technique, mais n'est pas encore reliée à une gestion complète des sorties. Le
-hors-ligne et les finances sont reportés. La connexion sans mot de passe est
-acceptée uniquement pour le développement ou une installation locale de
-confiance.
+Les permissions fines par rôle métier, les sorties et les inscriptions sont
+encore à finaliser. Better Auth protège le MVP par des sessions et des
+rattachements explicites aux fiches adhérent. Google OAuth est configurable ;
+le lien magique attend le choix d'un fournisseur d'e-mail. Une feuille de
+sécurité existe comme prototype technique, mais n'est pas encore reliée à une
+gestion complète des sorties. Le hors-ligne et les finances sont reportés.
 
 ### Members
 Identity/contact details; currently held diving level; teaching level (E1/E2/MF1/MF2); complementary qualifications; last CACI (medical fitness certificate) date. Never confuse held qualification with target qualification in training.
