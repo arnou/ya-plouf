@@ -47,6 +47,7 @@ export function createBetterAuth(config: BetterAuthConfig) {
           google: {
             clientId: config.googleClientId,
             clientSecret: config.googleClientSecret,
+            requireEmailVerification: true,
             disableSignUp: false,
           },
         }
@@ -69,6 +70,7 @@ export function createBetterAuth(config: BetterAuthConfig) {
       accountLinking: {
         enabled: true,
         trustedProviders: ["google"],
+        requireLocalEmailVerified: false,
       },
       encryptOAuthTokens: true,
     },
