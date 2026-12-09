@@ -21,8 +21,8 @@ import type { MemberAccountStore } from "../../packages/application/member-accou
 type Auth = (token: string) => Promise<string | null>;
 type SessionAuth = {
   authenticate(request: Request): Promise<string | null>;
-  session(request: Request): Promise<{ authenticated: true; authorized: boolean; userId: string; name: string; email: string; emailVerified: boolean; role: string; members: Array<{ id: string; firstName: string; lastName: string }> } | null>;
-  identity(request: Request): Promise<{ id: string; userId: string; name: string; email: string; emailVerified: boolean; role: string; members: Array<{ id: string; firstName: string; lastName: string }> } | null>;
+  session(request: Request): Promise<{ authenticated: true; authorized: boolean; userId: string; name: string; email: string; emailVerified: boolean; role: string; members: Array<{ id: string; firstName: string; lastName: string; photoData?: string | null }> } | null>;
+  identity(request: Request): Promise<{ id: string; userId: string; name: string; email: string; emailVerified: boolean; role: string; members: Array<{ id: string; firstName: string; lastName: string; photoData?: string | null }> } | null>;
 };
 
 type AuthMethods = { google: boolean; magicLink: boolean; bootstrap: boolean; preview?: boolean };

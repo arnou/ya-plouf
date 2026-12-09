@@ -1,4 +1,4 @@
-export type LinkedMember = { id: string; firstName: string; lastName: string };
+export type LinkedMember = { id: string; firstName: string; lastName: string; photoData?: string | null };
 
 export interface MemberAccountStore {
   roleForUser(userId: string): Promise<string | null>;

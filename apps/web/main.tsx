@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties, FormEvent, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Action, SafetyView } from "../../packages/application/safety-sheets.ts";
-import { defaultCaciValidUntil, FFESSM_LEVELS, isValidCalendarDate, MEMBER_COMPETENCIES, TEACHING_LEVELS } from "../../packages/domain/member.ts";
+import { defaultCaciValidUntil, FFESSM_LEVELS, isValidCalendarDate, isValidEmailAddress, isValidPhoneNumber, MEMBER_COMPETENCIES, TEACHING_LEVELS } from "../../packages/domain/member.ts";
 import type { Profile } from "../../packages/domain/safety-sheet.ts";
 import type { RegistrationForm, Registration } from "../../packages/domain/registration.ts";
 import type { AppSettings } from "../../packages/domain/settings.ts";
@@ -135,9 +135,11 @@ function memberFormValues(member: MemberRecord | null): MemberFormValues {
   return member ? { ...member } : emptyMember;
 }
 
-function MemberForm({ member, onSaved, onCancel }: { member: MemberRecord | null; onSaved: (member: MemberRecord) => void; onCancel: () => void }) {
+function MemberForm({ member, onSaved, onCancel, onArchive, onValidateCaci }: { member: MemberRecord | null; onSaved: (member: MemberRecord) => void; onCancel: () => void; onArchive?: () => void; onValidateCaci?: () => void }) {
   const [values, setValues] = useState<MemberFormValues>(() => memberFormValues(member));
   const [message, setMessage] = useState("");
+  const [phoneError, setPhoneError] = useState("");
+  const [emailError, setEmailError] = useState("");
   const [pending, setPending] = useState(false);
 
   useEffect(() => setValues(memberFormValues(member)), [member]);
@@ -190,6 +192,16 @@ function MemberForm({ member, onSaved, onCancel }: { member: MemberRecord | null
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (values.email?.trim() && !isValidEmailAddress(values.email.trim())) {
+      setEmailError("Saisissez une adresse e-mail valide.");
+      return;
+    }
+    setEmailError("");
+    if (values.phone?.trim() && !isValidPhoneNumber(values.phone.trim())) {
+      setPhoneError("Saisissez un numéro français à 10 chiffres ou un numéro international valide.");
+      return;
+    }
+    setPhoneError("");
     setPending(true);
     setMessage("");
     const input = {
@@ -220,13 +232,12 @@ function MemberForm({ member, onSaved, onCancel }: { member: MemberRecord | null
   }
 
   return <section className="member-form" aria-labelledby="member-form-title">
-    <h2 id="member-form-title">{member ? "Modifier un adhérent" : "Nouvel adhérent"}</h2>
-    <MemberLabels member={values} />
     <form onSubmit={save}>
+      <div className="member-form-header"><h2 id="member-form-title">{member ? "Modifier un adhérent" : "Nouvel adhérent"}</h2><div className="member-form-header-actions"><button disabled={pending}>{member ? "Enregistrer" : "Créer l’adhérent"}</button><button type="button" className="secondary-action" onClick={onCancel}>Annuler</button>{member && !member.caciValidatedAt && onValidateCaci && caciState(values) !== "expired" && <button type="button" className="caci-validate-button" onClick={onValidateCaci}>Valider le CACI</button>}{member && onArchive && <button type="button" className="secondary-action" onClick={onArchive}>{member.status === "active" ? "Archiver" : "Réactiver"}</button>}</div></div>
       <label>Prénom<input value={values.firstName} onChange={event => change("firstName", event.target.value)} maxLength={100} required /></label>
       <label>Nom<input value={values.lastName} onChange={event => change("lastName", event.target.value)} maxLength={100} required /></label>
-      <label>Adresse électronique<input type="email" value={values.email ?? ""} onChange={event => change("email", event.target.value)} maxLength={320} /></label>
-      <label>Téléphone<input value={values.phone ?? ""} onChange={event => change("phone", event.target.value)} maxLength={50} /></label>
+      <label>Adresse électronique<input type="email" className={emailError ? "input-error" : undefined} aria-invalid={Boolean(emailError)} aria-describedby={emailError ? "email-error" : undefined} value={values.email ?? ""} onChange={event => { const email = event.target.value; change("email", email); setEmailError(email.trim() && !isValidEmailAddress(email.trim()) ? "Saisissez une adresse e-mail valide." : ""); }} maxLength={320} />{emailError && <small id="email-error" className="field-error" role="alert">{emailError}</small>}</label>
+      <label>Téléphone<input type="tel" inputMode="tel" className={phoneError ? "input-error" : undefined} aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? "phone-error" : undefined} title="Saisissez un numéro français à 10 chiffres ou un numéro international avec son indicatif." value={values.phone ?? ""} onChange={event => { const phone = event.target.value; change("phone", phone); setPhoneError(phone.trim() && !isValidPhoneNumber(phone.trim()) ? "Saisissez un numéro français à 10 chiffres ou un numéro international valide." : ""); }} maxLength={50} />{phoneError && <small id="phone-error" className="field-error" role="alert">{phoneError}</small>}</label>
       <label>Niveau de plongée<select value={values.heldLevel ?? ""} onChange={event => change("heldLevel", event.target.value)} required><option value="">Sélectionner un niveau</option>{FFESSM_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label>
       <label>Niveau d’enseignement<select value={values.teachingLevel ?? ""} onChange={event => change("teachingLevel", event.target.value)}><option value="">Aucun niveau renseigné</option>{TEACHING_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label>
       <fieldset className="competencies"><legend>Compétences complémentaires</legend>{MEMBER_COMPETENCIES.map(competency => {
@@ -245,7 +256,6 @@ function MemberForm({ member, onSaved, onCancel }: { member: MemberRecord | null
       {member?.caciValidatedAt && <p className="caci-validation">CACI validé par {member.caciValidatedBy ?? "un DP"} le {new Date(member.caciValidatedAt).toLocaleDateString("fr-FR")}</p>}
       <label>Photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={choosePhoto} /></label>
       {values.photoData && <img className="member-photo-preview" src={values.photoData} alt="Aperçu de la photo de l’adhérent" />}
-      <div className="form-actions"><button disabled={pending}>{member ? "Enregistrer" : "Créer l’adhérent"}</button>{member && <button type="button" onClick={onCancel}>Annuler</button>}</div>
       {message && <p role="alert">{message}</p>}
     </form>
   </section>;
@@ -291,8 +301,8 @@ function MemberPage() {
     }
   }
 
-  function saved(member: MemberRecord) {
-    setSelected(member);
+  function saved() {
+    setSelected(null);
     setCreating(false);
     void load();
   }
@@ -325,15 +335,16 @@ function MemberPage() {
       <button onClick={() => { setSelected(null); setCreating(true); }}>Nouvel adhérent</button>
     </div>
     {message && <p role="alert">{message}</p>}
-    <div className="member-layout">
+    <div className="member-layout member-page-layout">
       <section aria-labelledby="member-list-title"><h2 id="member-list-title">Liste des adhérents</h2>
         {members.length === 0 ? <p>Aucun adhérent trouvé.</p> : <ul className="member-list">{sortedMembers.map(member =>
           <li key={member.id} className={`${member.status === "archived" ? "archived " : ""}caci-${caciState(member)}`}>
-            <button className="member-link" onClick={() => void selectMember(member)}><span className="member-summary"><strong>{member.firstName} {member.lastName}</strong><MemberLabels member={member} /><span>{member.email || "E-mail non renseigné"}</span><span>Fin CACI : {formatBrowserDate(member.caciValidUntil)}</span>{member.caciValidatedAt && <em>CACI validé</em>}{member.status === "archived" && <em>Archivé</em>}</span>{member.photoData ? <img className="member-list-photo" src={member.photoData} alt="" /> : <span className="member-list-photo member-list-photo-placeholder" aria-hidden="true">{member.firstName.charAt(0)}{member.lastName.charAt(0)}</span>}</button>
+            <button className="member-link" aria-expanded={selected?.id === member.id} onClick={() => selected?.id === member.id ? setSelected(null) : void selectMember(member)}><span className="member-summary"><strong>{member.firstName} {member.lastName}</strong><MemberLabels member={member} /><span>{member.email || "E-mail non renseigné"}</span><span>Fin CACI : {formatBrowserDate(member.caciValidUntil)}</span>{member.caciValidatedAt && <em>CACI validé</em>}{member.status === "archived" && <em>Archivé</em>}</span>{member.photoData ? <img className="member-list-photo" src={member.photoData} alt="" /> : <span className="member-list-photo member-list-photo-placeholder" aria-hidden="true">{member.firstName.charAt(0)}{member.lastName.charAt(0)}</span>}</button>
+            {selected?.id === member.id && <div className="member-expanded"><MemberForm member={selected} onSaved={saved} onCancel={() => setSelected(null)} onArchive={() => void archive(selected)} onValidateCaci={() => void validateCaci(selected)} /></div>}
           </li>)}
         </ul>}
       </section>
-      {(creating || selected) && <div><MemberForm member={selected} onSaved={saved} onCancel={() => { setSelected(null); setCreating(false); }} />{selected && <><button className="secondary-action" onClick={() => void archive(selected)}>{selected.status === "active" ? "Archiver" : "Réactiver"}</button>{!selected.caciValidatedAt && <button onClick={() => void validateCaci(selected)}>Valider le CACI en tant que DP</button>}</>}</div>}
+      {creating && <MemberForm member={null} onSaved={saved} onCancel={() => setCreating(false)} />}
     </div>
   </main>;
 }
@@ -560,7 +571,15 @@ function AppIcon() {
   const [icon, setIcon] = useState<string | null>(null);
   const [burst, setBurst] = useState<{ id: number; icon: string | null } | null>(null);
   const navigationTimer = useRef<number | null>(null);
-  useEffect(() => { void fetch(`${apiBaseUrl}/api/settings/icon`).then(response => response.json() as Promise<{ appIconData: string | null }>).then(settings => setIcon(settings.appIconData)).catch(() => undefined); }, []);
+  useEffect(() => {
+    void fetch(`${apiBaseUrl}/api/settings/icon`).then(response => response.json() as Promise<{ appIconData: string | null }>).then(settings => setIcon(settings.appIconData)).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!favicon) return;
+    favicon.href = icon ?? "/assets/ya-plouf-192.png";
+    favicon.type = icon?.match(/^data:(image\/[^;]+)/)?.[1] ?? "image/png";
+  }, [icon]);
 
   function celebrate() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -596,7 +615,7 @@ function AppIcon() {
   </>;
 }
 
-function SettingsPage() {
+function SettingsPage({ isAdmin }: { isAdmin: boolean }) {
   const [values, setValues] = useState<AppSettings>({ appIconData: null, emailFrom: "", outingsEmail: "" });
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -615,13 +634,15 @@ function SettingsPage() {
     catch (error) { setMessage(error instanceof RequestError ? error.message : "Enregistrement indisponible."); }
     finally { setPending(false); }
   }
+  if (!isAdmin) return <main><h1>Accès réservé aux administrateurs</h1><p>Vous n’avez pas accès aux paramètres de l’application.</p></main>;
   return <main><header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Paramètres de l’application</h1><p>Configuration générale du club</p></header>
+    {isAdmin && <section aria-labelledby="invitation-title"><h2 id="invitation-title">Accès des adhérents</h2><AdminInvitation /></section>}
     <form className="member-form" onSubmit={save}><label>Icône de l’application<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" onChange={chooseIcon} /></label>{values.appIconData && <img className="app-icon-preview" src={values.appIconData} alt="Aperçu de l’icône" />}<label>Adresse e-mail d’expédition<input type="email" value={values.emailFrom ?? ""} onChange={event => setValues({ ...values, emailFrom: event.target.value })} placeholder="club@example.org" /></label><label>Adresse e-mail du groupe pour les sorties<input type="email" value={values.outingsEmail ?? ""} onChange={event => setValues({ ...values, outingsEmail: event.target.value })} placeholder="sorties@example.org" /></label><button disabled={pending}>Enregistrer les paramètres</button>{message && <p role="status">{message}</p>}</form>
   </main>;
 }
 
 type AuthMethods = { google: boolean; magicLink: boolean; bootstrap: boolean; preview?: boolean };
-type AuthMember = { id: string; firstName: string; lastName: string };
+type AuthMember = { id: string; firstName: string; lastName: string; photoData?: string | null };
 type AuthSession = { authenticated: true; authorized: boolean; name: string; email: string; emailVerified: boolean; role: string; members: AuthMember[]; preview?: boolean };
 
 function LoginPage({ methods }: { methods: AuthMethods }) {
@@ -661,22 +682,39 @@ function LoginPage({ methods }: { methods: AuthMethods }) {
     {message && <p role="status">{message}</p>}</main>;
 }
 
-function AuthGate({ children }: { children: ReactNode }) {
+function AuthGate({ children }: { children: (session: AuthSession) => ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [methods, setMethods] = useState<AuthMethods>({ google: false, magicLink: false, bootstrap: false });
   const [loaded, setLoaded] = useState(false);
   const [activeMember, setActiveMember] = useState(localStorage.getItem("ya-plouf.active-member") ?? "");
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   useEffect(() => {
     void Promise.all([
       fetch(`${apiBaseUrl}/api/session`, { credentials: "include" }).then(response => response.ok ? response.json() as Promise<AuthSession> : null),
       fetch(`${apiBaseUrl}/api/auth/methods`).then(response => response.ok ? response.json() as Promise<AuthMethods> : { google: false, magicLink: false, bootstrap: false }),
     ]).then(([current, configured]) => { setSession(current); setMethods(configured); }).catch(() => setSession(null)).finally(() => setLoaded(true));
   }, []);
+  useEffect(() => {
+    const memberId = session?.members.find(member => member.id === activeMember)?.id ?? session?.members[0]?.id;
+    if (!session?.authorized || !memberId || session.members.find(member => member.id === memberId)?.photoData) {
+      setProfilePhoto(null);
+      return;
+    }
+    setProfilePhoto(null);
+    const controller = new AbortController();
+    void fetch(`${apiBaseUrl}/api/members/${memberId}`, { credentials: "include", headers: { "X-Ya-Plouf-Member": memberId }, signal: controller.signal })
+      .then(response => response.ok ? response.json() as Promise<MemberRecord> : null)
+      .then(member => setProfilePhoto(member?.photoData ?? null))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [session, activeMember]);
   if (!loaded) return <main><p>Vérification de la connexion…</p></main>;
   if (!session) return <LoginPage methods={methods} />;
   if (!session.authorized) return <main><h1>Compte en attente de rattachement</h1><p>Un administrateur doit rattacher ce compte à une fiche adhérent à l’aide d’une invitation.</p><InvitationRedemption onRedeemed={() => window.location.reload()} /><AdminBootstrap session={session} available={methods.bootstrap} /><button onClick={() => void fetch(`${apiBaseUrl}/api/auth/sign-out`, { method: "POST", credentials: "include" }).then(() => window.location.reload())}>Se déconnecter</button></main>;
   const selectedMember = session.members.find(member => member.id === activeMember) ?? session.members[0];
-  return <><AppIcon /><div className="session-toolbar">{session.members.length > 1 && <label>Profil actif<select value={selectedMember?.id ?? ""} onChange={event => { localStorage.setItem("ya-plouf.active-member", event.target.value); setActiveMember(event.target.value); }} aria-label="Profil adhérent actif">{session.members.map(member => <option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label>}<span>{selectedMember ? `${selectedMember.firstName} ${selectedMember.lastName}` : session.name}</span>{session.role === "admin" && <AdminInvitation /> }<button onClick={() => void fetch(`${apiBaseUrl}/api/auth/${session.preview ? "preview-logout" : "sign-out"}`, { method: "POST", credentials: "include" }).then(() => window.location.reload())}>Se déconnecter</button></div>{children}</>;
+  const memberName = selectedMember ? `${selectedMember.firstName} ${selectedMember.lastName}` : session.name;
+  return <div className={`app-shell${session.role === "admin" ? " app-shell-admin" : ""}`}><AppIcon /><div className="session-toolbar">{session.members.length > 1 && <label>Profil actif<select value={selectedMember?.id ?? ""} onChange={event => { localStorage.setItem("ya-plouf.active-member", event.target.value); setActiveMember(event.target.value); }} aria-label="Profil adhérent actif">{session.members.map(member => <option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label>}<div className="account-menu"><button className="account-avatar" type="button" aria-label={`${memberName} : ${accountMenuOpen ? "masquer" : "afficher"} le menu du compte`} aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen(open => !open)}>{(selectedMember?.photoData ?? profilePhoto) ? <img src={selectedMember?.photoData ?? profilePhoto ?? ""} alt="" /> : <span aria-hidden="true">{selectedMember ? `${selectedMember.firstName.charAt(0)}${selectedMember.lastName.charAt(0)}` : "?"}</span>}</button>{accountMenuOpen && <button className="account-sign-out" onClick={() => void fetch(`${apiBaseUrl}/api/auth/${session.preview ? "preview-logout" : "sign-out"}`, { method: "POST", credentials: "include" }).then(() => window.location.reload())}>Se déconnecter</button>}</div></div>{children(session)}</div>;
 }
 
 function AdminBootstrap({ session, available }: { session: AuthSession; available: boolean }) {
@@ -986,8 +1024,8 @@ function SafetyApp() {
 function App() {
   if (window.location.pathname.startsWith("/securite")) return <SafetyApp />;
   const registrationMatch = window.location.pathname.match(/^\/inscriptions\/([^/]+)/);
-  return <AuthGate>{registrationMatch ? <RegistrationPage token={registrationMatch[1]} /> : window.location.pathname.startsWith("/commissions") ? <CommissionPage />
-    : window.location.pathname.startsWith("/sorties") ? <OutingPage /> : window.location.pathname.startsWith("/parametres") ? <SettingsPage /> : <MemberPage />}</AuthGate>;
+  return <AuthGate>{session => registrationMatch ? <RegistrationPage token={registrationMatch[1]} /> : window.location.pathname.startsWith("/commissions") ? <CommissionPage />
+    : window.location.pathname.startsWith("/sorties") ? <OutingPage /> : window.location.pathname.startsWith("/parametres") ? <SettingsPage isAdmin={session.role === "admin"} /> : <MemberPage />}</AuthGate>;
 }
 
 createRoot(document.getElementById("root")!).render(<App />);

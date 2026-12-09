@@ -1,12 +1,13 @@
 import { z } from "zod";
+import { isValidEmailAddress, isValidPhoneNumber } from "../domain/member.ts";
 
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional().transform(value => value || null);
 
 export const memberInputSchema = z.object({
   firstName: z.string().trim().min(1).max(100),
   lastName: z.string().trim().min(1).max(100),
-  email: optionalText(320),
-  phone: optionalText(50),
+  email: optionalText(320).refine(value => !value || isValidEmailAddress(value), "invalid_email"),
+  phone: optionalText(50).refine(value => !value || isValidPhoneNumber(value), "invalid_phone"),
   heldLevel: z.string().trim().min(1).max(100),
   teachingLevel: optionalText(20),
   qualifications: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
