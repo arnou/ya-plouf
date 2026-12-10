@@ -11,6 +11,7 @@ import type { RegistrationService } from "../../packages/application/registratio
 import type { SettingsService } from "../../packages/application/settings.ts";
 import { settingsSchema } from "../../packages/contracts/settings.ts";
 import { outingInputSchema } from "../../packages/contracts/outing.ts";
+import type { RegistrationForm } from "../../packages/domain/registration.ts";
 import { memberInputSchema, memberUpdateSchema } from "../../packages/contracts/member.ts";
 import { mutationSchema, uuid } from "../../packages/contracts/safety-sheet.ts";
 import type { MemberAccountStore } from "../../packages/application/member-accounts.ts";
@@ -31,6 +32,21 @@ export function createApi(
 ) {
   const api = new Hono<{ Variables: { actorId: string } }>();
   const root = "/api/sorties/:outingId/feuille-securite";
+
+  async function registrationFormWithSettings(outingId: string): Promise<RegistrationForm> {
+    if (!registrationService) throw new Error("Registration service is unavailable.");
+    const [form, appSettings] = await Promise.all([registrationService.form(outingId), settingsService?.get()]);
+    return {
+      ...form,
+      blocks: (form.blocks as string[]).filter(block => block !== "carpoolSeats") as RegistrationForm["blocks"],
+      options: {
+        blocks: appSettings?.blockOptions ?? form.options.blocks,
+        regulator: form.options.regulator,
+        stab: appSettings?.stabOptions ?? form.options.stab,
+        travel: appSettings?.travelOptions ?? form.options.travel,
+      },
+    };
+  }
   if (webOrigin) {
     api.use("/api/*", cors({
       origin: webOrigin,
@@ -263,14 +279,20 @@ export function createApi(
     if (!registrationService) return c.json({ error: "not_available" }, 503);
     const outingId = uuid.safeParse(c.req.param("outingId"));
     if (!outingId.success) return c.json({ error: "invalid_request" }, 400);
-    return c.json(await registrationService.form(outingId.data));
+    return c.json(await registrationFormWithSettings(outingId.data));
   });
   api.patch("/api/sorties/:outingId/formulaire", bodyLimit({ maxSize: 64_000, onError: c => c.json({ error: "payload_too_large" }, 413) }), async c => {
     if (!registrationService) return c.json({ error: "not_available" }, 503);
     const outingId = uuid.safeParse(c.req.param("outingId"));
     const form = await c.req.json().catch(() => null);
     if (!outingId.success || !form || typeof form !== "object") return c.json({ error: "invalid_request" }, 400);
-    return c.json(await registrationService.saveForm(outingId.data, form));
+    const registrationForm = form as RegistrationForm;
+    const configured = await registrationFormWithSettings(outingId.data);
+    return c.json(await registrationService.saveForm(outingId.data, {
+      ...registrationForm,
+      blocks: (registrationForm.blocks as string[]).filter(block => block !== "carpoolSeats") as RegistrationForm["blocks"],
+      options: configured.options,
+    }));
   });
 
   api.use("/api/inscriptions/*", async (c, next) => {
@@ -284,7 +306,8 @@ export function createApi(
     const token = c.req.param("token");
     const outing = await outingService?.getByRegistrationToken?.(token);
     if (!outing) return c.json({ error: "not_found" }, 404);
-    return c.json({ outing, form: await registrationService.form(outing.id), registrations: await registrationService.list(outing.id), memberId: identity.id });
+    const appSettings = await settingsService?.get();
+    return c.json({ outing, form: await registrationFormWithSettings(outing.id), registrations: await registrationService.list(outing.id), memberId: identity.id, wetsuitSizes: appSettings?.wetsuitSizes ?? [] });
   });
   api.post("/api/inscriptions/:token", bodyLimit({ maxSize: 16_384, onError: c => c.json({ error: "invalid_request" }, 413) }), async c => {
     if (!registrationService || !sessionAuth) return c.json({ error: "not_available" }, 503);

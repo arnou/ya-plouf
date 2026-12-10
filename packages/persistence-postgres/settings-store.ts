@@ -12,6 +12,10 @@ export function postgresSettingsStore(pool: Pool): SettingsStore {
         appIconData: values.appIconData ?? defaultAppSettings.appIconData,
         emailFrom: values.emailFrom ?? defaultAppSettings.emailFrom,
         outingsEmail: values.outingsEmail ?? defaultAppSettings.outingsEmail,
+        wetsuitSizes: values.wetsuitSizes ? JSON.parse(values.wetsuitSizes) as string[] : defaultAppSettings.wetsuitSizes,
+        blockOptions: values.blockOptions ? JSON.parse(values.blockOptions) as string[] : defaultAppSettings.blockOptions,
+        stabOptions: values.stabOptions ? JSON.parse(values.stabOptions) as string[] : defaultAppSettings.stabOptions,
+        travelOptions: values.travelOptions ? JSON.parse(values.travelOptions) as string[] : defaultAppSettings.travelOptions,
       };
     },
     async save(settings: AppSettings) {
@@ -22,7 +26,7 @@ export function postgresSettingsStore(pool: Pool): SettingsStore {
           await client.query(
             `INSERT INTO app_setting (key, value, updated_at) VALUES ($1, $2, now())
              ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
-            [key, value],
+            [key, Array.isArray(value) ? JSON.stringify(value) : value],
           );
         }
         await client.query("COMMIT");

@@ -349,9 +349,19 @@ function MemberPage() {
 
 function OutingForm({ outing, onSaved, onCancel }: { outing: Outing | null; onSaved: (outing: Outing) => void; onCancel: () => void }) {
   const [values, setValues] = useState({ location: outing?.location ?? "", description: outing?.description ?? "", organizer: outing?.organizer ?? "", divingDirector: outing?.divingDirector ?? "", startsOn: outing?.startsOn ?? "", meetingTime: outing?.meetingTime ?? "", diveTime: outing?.diveTime ?? "", capacity: String(outing?.capacity ?? ""), registrationDeadline: outing?.registrationDeadline ?? "", status: outing?.status ?? "draft" });
+  const [members, setMembers] = useState<MemberRecord[]>([]);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   useEffect(() => setValues({ location: outing?.location ?? "", description: outing?.description ?? "", organizer: outing?.organizer ?? "", divingDirector: outing?.divingDirector ?? "", startsOn: outing?.startsOn ?? "", meetingTime: outing?.meetingTime ?? "", diveTime: outing?.diveTime ?? "", capacity: String(outing?.capacity ?? ""), registrationDeadline: outing?.registrationDeadline ?? "", status: outing?.status ?? "draft" }), [outing]);
+  useEffect(() => {
+    let active = true;
+    void memberRequest<MemberRecord[]>("/api/members?includeArchived=false")
+      .then(records => { if (active) setMembers(records.filter(member => member.status === "active")); })
+      .catch(() => { if (active) setMessage("Liste des adhérents indisponible."); });
+    return () => { active = false; };
+  }, []);
+  const memberName = (member: MemberRecord) => `${member.firstName} ${member.lastName}`;
+  const directorCandidates = members.filter(member => member.heldLevel === "N5" || member.heldLevel === "N5-DP" || member.teachingLevel === "MF1" || member.teachingLevel === "MF2");
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setPending(true); setMessage("");
     try {
@@ -362,8 +372,8 @@ function OutingForm({ outing, onSaved, onCancel }: { outing: Outing | null; onSa
   return <section className="member-form"><h2>{outing ? "Modifier la sortie" : "Nouvelle sortie"}</h2><form onSubmit={save}>
     <label>Lieu<input value={values.location} onChange={event => setValues({ ...values, location: event.target.value })} maxLength={200} required /></label>
     <label>Description<textarea value={values.description} onChange={event => setValues({ ...values, description: event.target.value })} maxLength={5_000} rows={6} /></label>
-    <label>Organisateur<input value={values.organizer} onChange={event => setValues({ ...values, organizer: event.target.value })} maxLength={200} /></label>
-    <label>DP<input value={values.divingDirector} onChange={event => setValues({ ...values, divingDirector: event.target.value })} maxLength={200} /></label>
+    <label>Organisateur<select value={values.organizer} onChange={event => setValues({ ...values, organizer: event.target.value })}><option value="">Sélectionner un adhérent</option>{values.organizer && !members.some(member => memberName(member) === values.organizer) && <option value={values.organizer}>{values.organizer} (adhérent inactif)</option>}{members.map(member => <option key={member.id} value={memberName(member)}>{memberName(member)}</option>)}</select></label>
+    <label>DP<select value={values.divingDirector} onChange={event => setValues({ ...values, divingDirector: event.target.value })}><option value="">Sélectionner un DP</option>{values.divingDirector && !directorCandidates.some(member => memberName(member) === values.divingDirector) && <option value={values.divingDirector}>{values.divingDirector} (non éligible ou inactif)</option>}{directorCandidates.map(member => <option key={member.id} value={memberName(member)}>{memberName(member)}</option>)}</select><small>Adhérents actifs de niveau N5, MF1 ou MF2.</small></label>
     <label>Date<input type="date" value={values.startsOn} onChange={event => setValues({ ...values, startsOn: event.target.value })} required /></label>
     <label>Heure de rendez-vous<input type="time" value={values.meetingTime} onChange={event => setValues({ ...values, meetingTime: event.target.value })} /></label>
     <label>Heure de plongée<input type="time" value={values.diveTime} onChange={event => setValues({ ...values, diveTime: event.target.value })} /></label>
@@ -393,7 +403,7 @@ function OutingPage() {
     </div></main>;
 }
 
-const blockLabels: Record<string, string> = { blocks: "Blocs", regulator: "Détendeur club", stab: "Gilet stabilisateur", wetsuit: "Combinaison", travel: "Voyage", carpoolSeats: "Places de covoiturage" };
+const blockLabels: Record<string, string> = { blocks: "Blocs", regulator: "Détendeur club", stab: "Gilet stabilisateur", wetsuit: "Combinaison", travel: "Voyage" };
 function RegistrationFormEditor({ outing }: { outing: Outing }) {
   const [form, setForm] = useState<RegistrationForm | null>(null);
   const [message, setMessage] = useState("");
@@ -403,22 +413,71 @@ function RegistrationFormEditor({ outing }: { outing: Outing }) {
     try { setForm(await memberRequest<RegistrationForm>(`/api/sorties/${outing.id}/formulaire`, { method: "PATCH", body: JSON.stringify(form) })); setMessage("Formulaire enregistré."); }
     catch { setMessage("Enregistrement indisponible."); }
   }
-  function updateWetsuitSizes(value: string) {
-    setForm(current => current ? { ...current, options: { ...current.options, wetsuit: value.split("\n").map(size => size.trim()).filter(Boolean) } } : current);
-  }
   return <section className="member-form"><h2>Formulaire d’inscription</h2><p>Les informations d’identité, de niveau et de CACI sont reprises depuis la fiche adhérent.</p>
     {form.blocks.map(block => <label className="checkbox" key={block}><input type="checkbox" checked onChange={() => setForm({ ...form, blocks: form.blocks.filter(value => value !== block) })} /> {blockLabels[block]}</label>)}
     {Object.keys(blockLabels).filter(block => !form.blocks.includes(block as never)).map(block => <label className="checkbox" key={block}><input type="checkbox" onChange={() => setForm({ ...form, blocks: [...form.blocks, block as never] })} /> {blockLabels[block]}</label>)}
-    <label>Tailles de combinaison (une taille par ligne)<textarea value={(form.options.wetsuit ?? []).join("\n")} onChange={event => updateWetsuitSizes(event.target.value)} rows={6} placeholder={"Homme S\nHomme L\nHomme XL\nFemme S"} /></label>
     <button onClick={() => void save()}>Enregistrer les options</button>{message && <p role="status">{message}</p>}
   </section>;
 }
 
 function RegistrationPage({ token }: { token: string }) {
-  const [data, setData] = useState<{ outing: Outing; form: RegistrationForm; registrations: Registration[] } | null>(null);
+  const [data, setData] = useState<{ outing: Outing; form: RegistrationForm; registrations: Registration[]; memberId: string; wetsuitSizes: string[] } | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [preferencesFor, setPreferencesFor] = useState<string | null>(null);
   const [message, setMessage] = useState("");
-  useEffect(() => { void memberRequest<typeof data>(`/api/inscriptions/${encodeURIComponent(token)}`).then(value => setData(value)).catch(() => setMessage("Formulaire introuvable ou accès non autorisé.")); }, [token]);
+  useEffect(() => {
+    setData(null);
+    setAnswers({});
+    setPreferencesFor(null);
+    void memberRequest<typeof data>(`/api/inscriptions/${encodeURIComponent(token)}`).then(value => setData(value)).catch(() => setMessage("Formulaire introuvable ou accès non autorisé."));
+  }, [token]);
+  useEffect(() => {
+    if (!data) return;
+    const key = `ya-plouf:registration-options:${data.memberId}`;
+    if (preferencesFor === key) return;
+    const choices: Record<string, string[]> = {
+      blocks: data.form.options.blocks,
+      regulator: data.form.options.regulator,
+      stab: data.form.options.stab,
+      wetsuit: data.wetsuitSizes,
+      travel: data.form.options.travel,
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
+      const restored = Object.fromEntries(Object.entries(choices).filter(([field]) => data.form.blocks.includes(field as RegistrationForm["blocks"][number]))
+        .flatMap(([field, options]) => typeof saved[field] === "string" && options.includes(saved[field] as string) ? [[field, saved[field] as string]] : []));
+      setAnswers(restored);
+    } catch {
+      setAnswers({});
+    }
+    setPreferencesFor(key);
+  }, [data, preferencesFor]);
+  useEffect(() => {
+    if (!data) return;
+    const key = `ya-plouf:registration-options:${data.memberId}`;
+    if (preferencesFor !== key) return;
+    const choices: Record<string, string[]> = {
+      blocks: data.form.options.blocks,
+      regulator: data.form.options.regulator,
+      stab: data.form.options.stab,
+      wetsuit: data.wetsuitSizes,
+      travel: data.form.options.travel,
+    };
+    try {
+      const previous = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, unknown>;
+      const saved: Record<string, string> = {};
+      for (const field of Object.keys(choices)) if (typeof previous[field] === "string") saved[field] = previous[field] as string;
+      for (const [field, options] of Object.entries(choices)) {
+        if (!data.form.blocks.includes(field as RegistrationForm["blocks"][number])) continue;
+        const value = answers[field];
+        if (value && options.includes(value)) saved[field] = value;
+        else delete saved[field];
+      }
+      localStorage.setItem(key, JSON.stringify(saved));
+    } catch {
+      // La mémorisation locale est facultative si le stockage du navigateur est indisponible.
+    }
+  }, [answers, data, preferencesFor]);
   if (!data) return <main><p>{message || "Chargement du formulaire…"}</p></main>;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -429,16 +488,15 @@ function RegistrationPage({ token }: { token: string }) {
     ? ["CACI périmé à la date de la sortie"]
     : !registration.caciValidatedAt ? ["CACI non validé par un DP"] : [];
   return <main><header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a></nav><h1>{data.outing.startsOn} — {data.outing.location}</h1>{data.outing.description && <p className="outing-description">{data.outing.description}</p>}<p>{data.outing.organizer && `Organisateur : ${data.outing.organizer}`}{data.outing.divingDirector && ` · DP : ${data.outing.divingDirector}`}</p></header>
-    <form className="member-form" onSubmit={submit}><p>Votre identité, votre niveau et votre CACI sont récupérés depuis votre fiche adhérent.</p>
+    <form className="member-form" onSubmit={submit}><p>Votre identité, votre niveau et votre CACI sont récupérés depuis votre fiche adhérent. Vos choix de matériel et de voyage sont mémorisés dans ce navigateur pour vos prochaines inscriptions ; le commentaire ne l’est pas.</p>
       {data.form.blocks.includes("blocks") && <label>Bloc<select value={answers.blocks ?? ""} onChange={event => setAnswers({ ...answers, blocks: event.target.value })}><option value="">Pas de préférence</option>{data.form.options.blocks.map(value => <option key={value}>{value}</option>)}</select></label>}
       {data.form.blocks.includes("regulator") && <label>Détendeur club<select value={answers.regulator ?? ""} onChange={event => setAnswers({ ...answers, regulator: event.target.value })}><option value="">Sélectionner</option>{data.form.options.regulator.map(value => <option key={value}>{value}</option>)}</select></label>}
       {data.form.blocks.includes("stab") && <label>Gilet stabilisateur<select value={answers.stab ?? ""} onChange={event => setAnswers({ ...answers, stab: event.target.value })}><option value="">Sélectionner</option>{data.form.options.stab.map(value => <option key={value}>{value}</option>)}</select></label>}
-      {data.form.blocks.includes("wetsuit") && <label>Combinaison<select value={answers.wetsuit ?? ""} onChange={event => setAnswers({ ...answers, wetsuit: event.target.value })}><option value="">Aucune</option>{(data.form.options.wetsuit ?? []).map(value => <option key={value}>{value}</option>)}</select></label>}
+      {data.form.blocks.includes("wetsuit") && <label>Combinaison<select value={answers.wetsuit ?? ""} onChange={event => setAnswers({ ...answers, wetsuit: event.target.value })}><option value="">Aucune</option>{data.wetsuitSizes.map(value => <option key={value}>{value}</option>)}</select></label>}
       {data.form.blocks.includes("travel") && <label>Voyage<select value={answers.travel ?? ""} onChange={event => setAnswers({ ...answers, travel: event.target.value })}><option value="">Sélectionner</option>{data.form.options.travel.map(value => <option key={value}>{value}</option>)}</select></label>}
-      {data.form.blocks.includes("carpoolSeats") && <label>Places de covoiturage disponibles<select value={answers.carpoolSeats ?? ""} onChange={event => setAnswers({ ...answers, carpoolSeats: event.target.value })}><option value="">Aucune</option>{data.form.options.carpoolSeats.map(value => <option key={value}>{value}</option>)}</select></label>}
       <label>Commentaire<textarea value={answers.comment ?? ""} onChange={event => setAnswers({ ...answers, comment: event.target.value })} maxLength={2_000} rows={4} placeholder="Précision pour l’organisateur…" /></label>
       <button>Valider mon inscription</button>{message && <p role="status">{message}</p>}
-    </form><section><h2>Personnes inscrites</h2>{data.registrations.length === 0 ? <p>Aucune inscription.</p> : <div className="table-scroll"><table className="registration-table"><thead><tr><th>Personne</th><th>Statut</th><th>Bloc</th><th>Détendeur</th><th>Stab</th><th>Combinaison</th><th>Voyage</th><th>Places covoiturage</th><th>Commentaire</th><th>CACI</th></tr></thead><tbody>{data.registrations.map(registration => <tr key={registration.id}><th scope="row">{registration.firstName} {registration.lastName}</th><td>{registration.status === "confirmed" ? "Confirmé" : registration.status === "waitlisted" ? "Liste d’attente" : "Annulé"}</td><td>{registration.answers.blocks || "—"}</td><td>{registration.answers.regulator || "—"}</td><td>{registration.answers.stab || "—"}</td><td>{registration.answers.wetsuit || "—"}</td><td>{registration.answers.travel || "—"}</td><td>{registration.answers.carpoolSeats || "—"}</td><td className="registration-comment">{registration.answers.comment || "—"}</td><td>{warning(registration).map(value => <span className="registration-warning" key={value}>{value}</span>)}{warning(registration).length === 0 ? "OK" : null}</td></tr>)}</tbody></table></div>}</section>
+    </form><section><h2>Personnes inscrites</h2>{data.registrations.length === 0 ? <p>Aucune inscription.</p> : <div className="table-scroll"><table className="registration-table"><thead><tr><th>Personne</th><th>Statut</th><th>Bloc</th><th>Détendeur</th><th>Stab</th><th>Combinaison</th><th>Voyage</th><th>Commentaire</th><th>CACI</th></tr></thead><tbody>{data.registrations.map(registration => <tr key={registration.id}><th scope="row">{registration.firstName} {registration.lastName}</th><td>{registration.status === "confirmed" ? "Confirmé" : registration.status === "waitlisted" ? "Liste d’attente" : "Annulé"}</td><td>{registration.answers.blocks || "—"}</td><td>{registration.answers.regulator || "—"}</td><td>{registration.answers.stab || "—"}</td><td>{registration.answers.wetsuit || "—"}</td><td>{registration.answers.travel || "—"}</td><td className="registration-comment">{registration.answers.comment || "—"}</td><td>{warning(registration).map(value => <span className="registration-warning" key={value}>{value}</span>)}{warning(registration).length === 0 ? "OK" : null}</td></tr>)}</tbody></table></div>}</section>
   </main>;
 }
 
@@ -491,7 +549,7 @@ function AppIcon() {
 }
 
 function SettingsPage({ isAdmin }: { isAdmin: boolean }) {
-  const [values, setValues] = useState<AppSettings>({ appIconData: null, emailFrom: "", outingsEmail: "" });
+  const [values, setValues] = useState<AppSettings>({ appIconData: null, emailFrom: "", outingsEmail: "", wetsuitSizes: [], blockOptions: [], stabOptions: [], travelOptions: [] });
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   useEffect(() => { void memberRequest<AppSettings>("/api/settings").then(settings => setValues(settings)).catch(() => setMessage("Chargement des paramètres indisponible.")); }, []);
@@ -512,7 +570,7 @@ function SettingsPage({ isAdmin }: { isAdmin: boolean }) {
   if (!isAdmin) return <main><h1>Accès réservé aux administrateurs</h1><p>Vous n’avez pas accès aux paramètres de l’application.</p></main>;
   return <main><header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Paramètres de l’application</h1><p>Configuration générale du club</p></header>
     {isAdmin && <section aria-labelledby="invitation-title"><h2 id="invitation-title">Accès des adhérents</h2><AdminInvitation /></section>}
-    <form className="member-form" onSubmit={save}><label>Icône de l’application<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" onChange={chooseIcon} /></label>{values.appIconData && <img className="app-icon-preview" src={values.appIconData} alt="Aperçu de l’icône" />}<label>Adresse e-mail d’expédition<input type="email" value={values.emailFrom ?? ""} onChange={event => setValues({ ...values, emailFrom: event.target.value })} placeholder="club@example.org" /></label><label>Adresse e-mail du groupe pour les sorties<input type="email" value={values.outingsEmail ?? ""} onChange={event => setValues({ ...values, outingsEmail: event.target.value })} placeholder="sorties@example.org" /></label><button disabled={pending}>Enregistrer les paramètres</button>{message && <p role="status">{message}</p>}</form>
+    <form className="member-form" onSubmit={save}><label>Icône de l’application<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" onChange={chooseIcon} /></label>{values.appIconData && <img className="app-icon-preview" src={values.appIconData} alt="Aperçu de l’icône" />}<label>Adresse e-mail d’expédition<input type="email" value={values.emailFrom ?? ""} onChange={event => setValues({ ...values, emailFrom: event.target.value })} placeholder="club@example.org" /></label><label>Adresse e-mail du groupe pour les sorties<input type="email" value={values.outingsEmail ?? ""} onChange={event => setValues({ ...values, outingsEmail: event.target.value })} placeholder="sorties@example.org" /></label><label>Tailles des combinaisons du club (une par ligne)<textarea value={(values.wetsuitSizes ?? []).join("\n")} onChange={event => setValues({ ...values, wetsuitSizes: event.target.value.split("\n").map(size => size.trim()).filter(Boolean) })} rows={8} placeholder={"Homme S\nHomme L\nHomme XL\nFemme S"} /></label><label>Tailles de blocs (une par ligne)<textarea value={values.blockOptions.join("\n")} onChange={event => setValues({ ...values, blockOptions: event.target.value.split("\n").map(value => value.trim()).filter(Boolean) })} rows={4} /></label><label>Tailles de gilets stabilisateurs (une par ligne)<textarea value={values.stabOptions.join("\n")} onChange={event => setValues({ ...values, stabOptions: event.target.value.split("\n").map(value => value.trim()).filter(Boolean) })} rows={6} /></label><label>Options de voyage (une par ligne)<textarea value={values.travelOptions.join("\n")} onChange={event => setValues({ ...values, travelOptions: event.target.value.split("\n").map(value => value.trim()).filter(Boolean) })} rows={6} /></label><button disabled={pending}>Enregistrer les paramètres</button>{message && <p role="status">{message}</p>}</form>
   </main>;
 }
 

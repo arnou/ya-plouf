@@ -1,5 +1,12 @@
-export const REGISTRATION_BLOCKS = ["blocks", "regulator", "stab", "wetsuit", "travel", "carpoolSeats"] as const;
+export const REGISTRATION_BLOCKS = ["blocks", "regulator", "stab", "wetsuit", "travel"] as const;
 export type RegistrationBlock = typeof REGISTRATION_BLOCKS[number];
+
+export const defaultRegistrationOptions = {
+  blocks: ["12 litres", "15 litres"],
+  regulator: ["Oui", "Non"],
+  stab: ["Non", "XS", "S", "M", "M/L", "L", "XL"],
+  travel: ["Camion du club", "Par mes propres moyens", "Je peux covoiturer", "Je souhaite bénéficier d’un covoiturage", "À définir"],
+};
 
 export type RegistrationForm = {
   enabled: boolean;
@@ -8,23 +15,14 @@ export type RegistrationForm = {
     blocks: string[];
     regulator: string[];
     stab: string[];
-    wetsuit: string[];
     travel: string[];
-    carpoolSeats: string[];
   };
 };
 
 export const defaultRegistrationForm: RegistrationForm = {
   enabled: false,
-  blocks: ["blocks", "regulator", "stab", "travel", "carpoolSeats"],
-  options: {
-    blocks: ["12 litres", "15 litres"],
-    regulator: ["Oui", "Non"],
-    stab: ["Non", "XS", "S", "M", "M/L", "L", "XL"],
-    wetsuit: ["Homme S", "Homme M", "Homme L", "Homme XL", "Femme S", "Femme M", "Femme L", "Femme XL"],
-    travel: ["Camion du club", "Par mes propres moyens", "Je peux covoiturer", "Je souhaite bénéficier d’un covoiturage", "À définir"],
-    carpoolSeats: ["1", "2", "3", "4"],
-  },
+  blocks: ["blocks", "regulator", "stab", "wetsuit", "travel"],
+  options: defaultRegistrationOptions,
 };
 
 export type Registration = {
