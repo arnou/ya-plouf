@@ -13,11 +13,14 @@ export function d1SettingsStore(database: D1Database): SettingsStore {
         emailFrom: values.emailFrom ?? defaultAppSettings.emailFrom,
         outingsEmail: values.outingsEmail ?? defaultAppSettings.outingsEmail,
         wetsuitSizes: values.wetsuitSizes ? JSON.parse(values.wetsuitSizes) as string[] : defaultAppSettings.wetsuitSizes,
+        blockOptions: values.blockOptions ? JSON.parse(values.blockOptions) as string[] : defaultAppSettings.blockOptions,
+        stabOptions: values.stabOptions ? JSON.parse(values.stabOptions) as string[] : defaultAppSettings.stabOptions,
+        travelOptions: values.travelOptions ? JSON.parse(values.travelOptions) as string[] : defaultAppSettings.travelOptions,
       };
     },
     async save(settings: AppSettings) {
       const writes = Object.entries(settings).map(([key, value]) => statement(database,
-        "INSERT INTO app_setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", key, key === "wetsuitSizes" ? JSON.stringify(value) : value));
+        "INSERT INTO app_setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", key, Array.isArray(value) ? JSON.stringify(value) : value));
       await database.batch(writes);
       return settings;
     },

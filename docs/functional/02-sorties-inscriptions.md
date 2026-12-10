@@ -8,11 +8,11 @@ informations CACI sont lus depuis leur fiche et ne sont pas ressaisis.
 
 Le responsable peut activer ou désactiver les blocs standard suivants :
 
-- blocs (12 ou 15 litres) ;
+- blocs (tailles configurables dans les paramètres) ;
 - détendeur club ;
-- gilet stabilisateur ;
+- gilet stabilisateur (tailles configurables dans les paramètres) ;
 - voyage ;
-- places de covoiturage.
+- combinaison (tailles configurables dans les paramètres).
 
 Une inscription par adhérent et par sortie est conservée. La capacité de la
 sortie détermine automatiquement le statut `confirmed` ou `waitlisted`. La
@@ -28,6 +28,9 @@ aucune inscription ni feuille de sécurité. Les inscriptions, notifications et
 la synchronisation d'agenda restent à implémenter.
 
 ## Création et publication
+
+L’organisateur et le DP sont choisis parmi les adhérents actifs. La liste des
+DP est limitée aux adhérents de niveau N5 (N5-DP), MF1 ou MF2.
 
 **Validé** : le responsable saisit date, horaires, lieu, point de rendez-vous, capacité, responsable et consignes ; il génère à partir de modèles cohérents :
 
