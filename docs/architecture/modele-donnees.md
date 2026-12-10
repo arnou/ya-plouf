@@ -1,8 +1,8 @@
 # Modèle de données existant
 
 Ce document décrit les tables métier portées par le schéma SQLite partagé avec
-D1. Les anciennes migrations PostgreSQL `001` à `015` sont conservées comme
-source pour l’import des installations existantes. Le document reflète le schéma présent dans le dépôt, sans présenter les modèles
+D1. Les migrations historiques sont conservées ; la migration `017` supprime les
+anciennes tables de commissions des bases PostgreSQL. Le document reflète le schéma présent dans le dépôt, sans présenter les modèles
 fonctionnels encore futurs comme s’ils existaient déjà en base.
 
 ## Vue d’ensemble
@@ -20,18 +20,6 @@ erDiagram
     date last_caci
     date caci_valid_until
     text status
-  }
-  COMMISSION {
-    uuid id PK
-    text name
-    text description
-  }
-  COMMISSION_MEMBER {
-    uuid id PK
-    uuid commission_id FK
-    uuid member_id FK
-    text role
-    timestamptz joined_at
   }
   APP_USER {
     uuid id PK
@@ -98,8 +86,6 @@ erDiagram
     text value
     timestamptz updated_at
   }
-  MEMBER ||--o{ COMMISSION_MEMBER : participe
-  COMMISSION ||--o{ COMMISSION_MEMBER : regroupe
   APP_USER ||--o{ APP_SESSION : ouvre
   APP_USER ||--o{ OUTING : dirige_techniquement
   OUTING ||--o| OUTING_REGISTRATION_FORM : configure
@@ -120,7 +106,7 @@ erDiagram
 Le diagramme montre les relations réellement déclarées ; les particularités
 de la gestion des inscriptions sont précisées plus bas.
 
-## Adhérents et commissions
+## Adhérents
 
 ### `member`
 
@@ -148,14 +134,6 @@ Référentiel des adhérents.
 Les niveaux, compétences, règles d’exclusivité, formats de photo et de pièce
 jointe sont principalement validés dans le domaine et les contrats HTTP ; ils
 ne sont pas tous protégés par des contraintes SQL.
-
-### `commission` et `commission_member`
-
-`commission` contient un identifiant UUID, un nom, une description et les dates
-de création et de mise à jour. `commission_member` associe un adhérent à une
-commission, avec un rôle et une date d’adhésion. La paire
-`(commission_id, member_id)` est unique. Supprimer une commission supprime ses
-associations (`ON DELETE CASCADE`), mais ne supprime pas les adhérents.
 
 ## Comptes de connexion
 

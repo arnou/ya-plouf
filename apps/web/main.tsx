@@ -29,8 +29,6 @@ type MemberRecord = Member & {
   createdAt: string;
   updatedAt: string;
 };
-type CommissionSummary = { id: string; name: string; description: string; memberCount: number; createdAt: string; updatedAt: string };
-type CommissionDetail = CommissionSummary & { members: Array<{ memberId: string; firstName: string; lastName: string; role: string; joinedAt: string }> };
 type Outing = { id: string; location: string; description: string | null; organizer: string | null; divingDirector: string | null; startsOn: string; meetingTime: string | null; diveTime: string | null; capacity: number | null; registrationDeadline: string | null; status: string; directorId: string; registrationToken: string };
 const outingStatuses = [["draft", "Brouillon"], ["published", "Publiée"], ["closed", "Inscriptions closes"], ["preparing", "Préparation"], ["in_progress", "En cours"], ["completed", "Terminée"], ["archived", "Archivée"], ["cancelled", "Annulée"]] as const;
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined ?? "").replace(/\/$/, "");
@@ -324,7 +322,7 @@ function MemberPage() {
   }
 
   return <main>
-    <header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Adhérents</h1><p>Référentiel du club</p></header>
+    <header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Adhérents</h1><p>Référentiel du club</p></header>
     <div className="member-toolbar">
       <form onSubmit={event => { event.preventDefault(); void load(); }}>
         <label>Rechercher<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Nom, prénom ou e-mail" /></label>
@@ -345,129 +343,6 @@ function MemberPage() {
         </ul>}
       </section>
       {creating && <MemberForm member={null} onSaved={saved} onCancel={() => setCreating(false)} />}
-    </div>
-  </main>;
-}
-
-function CommissionForm({ commission, onSaved, onCancel }: { commission: CommissionSummary | null; onSaved: (commission: CommissionSummary) => void; onCancel: () => void }) {
-  const [name, setName] = useState(commission?.name ?? "");
-  const [description, setDescription] = useState(commission?.description ?? "");
-  const [message, setMessage] = useState("");
-  const [pending, setPending] = useState(false);
-
-  useEffect(() => { setName(commission?.name ?? ""); setDescription(commission?.description ?? ""); }, [commission]);
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setMessage("");
-    try {
-      const saved = await memberRequest<CommissionSummary>(commission ? `/api/commissions/${commission.id}` : "/api/commissions", {
-        method: commission ? "PATCH" : "POST", body: JSON.stringify({ name, description: description || null }),
-      });
-      onSaved(saved);
-    } catch (error) {
-      setMessage(error instanceof RequestError ? error.message : "Enregistrement indisponible.");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return <section className="member-form" aria-labelledby="commission-form-title">
-    <h2 id="commission-form-title">{commission ? "Modifier la commission" : "Nouvelle commission"}</h2>
-    <form onSubmit={save}>
-      <label>Nom<input value={name} onChange={event => setName(event.target.value)} maxLength={150} required /></label>
-      <label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} maxLength={2_000} rows={4} /></label>
-      <div className="form-actions"><button disabled={pending}>{commission ? "Enregistrer" : "Créer la commission"}</button>{commission && <button type="button" onClick={onCancel}>Annuler</button>}</div>
-      {message && <p role="alert">{message}</p>}
-    </form>
-  </section>;
-}
-
-function CommissionPage() {
-  const [commissions, setCommissions] = useState<CommissionSummary[]>([]);
-  const [selected, setSelected] = useState<CommissionDetail | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [message, setMessage] = useState("");
-  const [memberQuery, setMemberQuery] = useState("");
-  const [memberResults, setMemberResults] = useState<Member[]>([]);
-  const [role, setRole] = useState("");
-
-  async function load() {
-    try {
-      setCommissions(await memberRequest<CommissionSummary[]>("/api/commissions"));
-      setMessage("");
-    } catch (error) {
-      setMessage(error instanceof RequestError ? error.message : "Chargement indisponible.");
-    }
-  }
-
-  useEffect(() => { void load(); }, []);
-
-  async function openCommission(commission: CommissionSummary) {
-    try {
-      setSelected(await memberRequest<CommissionDetail>(`/api/commissions/${commission.id}`));
-      setCreating(false);
-    } catch (error) {
-      setMessage(error instanceof RequestError ? error.message : "Chargement indisponible.");
-    }
-  }
-
-  async function searchMembers(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    try {
-      setMemberResults(await memberRequest<Member[]>(`/api/members?q=${encodeURIComponent(memberQuery)}&includeArchived=false`));
-    } catch (error) {
-      setMessage(error instanceof RequestError ? error.message : "Recherche indisponible.");
-    }
-  }
-
-  async function addMember(memberId: string) {
-    if (!selected) return;
-    try {
-      await memberRequest(`/api/commissions/${selected.id}/members`, { method: "POST", body: JSON.stringify({ memberId, role: role || null }) });
-      setRole("");
-      setMemberResults([]);
-      await openCommission(selected);
-      await load();
-    } catch (error) {
-      setMessage(error instanceof RequestError ? error.message : "Ajout indisponible.");
-    }
-  }
-
-  async function removeMember(memberId: string) {
-    if (!selected) return;
-    try {
-      await memberRequest(`/api/commissions/${selected.id}/members/${memberId}`, { method: "DELETE" });
-      await openCommission(selected);
-      await load();
-    } catch (error) {
-      setMessage(error instanceof RequestError ? error.message : "Suppression indisponible.");
-    }
-  }
-
-  function saved(commission: CommissionSummary) {
-    setCreating(false);
-    void load();
-    void openCommission(commission);
-  }
-
-  return <main>
-    <header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Commissions</h1><p>Organisation du club</p></header>
-    <div className="member-toolbar"><button onClick={() => { setSelected(null); setCreating(true); }}>Nouvelle commission</button></div>
-    {message && <p role="alert">{message}</p>}
-    <div className="member-layout">
-      <section aria-labelledby="commission-list-title"><h2 id="commission-list-title">Liste des commissions</h2>
-        {commissions.length === 0 ? <p>Aucune commission.</p> : <ul className="member-list">{commissions.map(commission => <li key={commission.id}><button className="member-link" onClick={() => void openCommission(commission)}><strong>{commission.name}</strong><span>{commission.memberCount} membre{commission.memberCount > 1 ? "s" : ""}</span></button></li>)}</ul>}
-      </section>
-      {(creating || selected) && <div>
-        <CommissionForm commission={selected} onSaved={saved} onCancel={() => { setSelected(null); setCreating(false); }} />
-        {selected && <section className="member-form"><h2>Membres de la commission</h2>
-          {selected.members.length === 0 ? <p>Aucun membre.</p> : <ul className="member-list">{selected.members.map(member => <li key={member.memberId}><div className="member-link"><strong>{member.firstName} {member.lastName}</strong><span>{member.role}</span><button className="secondary-action" onClick={() => void removeMember(member.memberId)}>Retirer</button></div></li>)}</ul>}
-          <form onSubmit={searchMembers}><label>Rechercher un adhérent<input value={memberQuery} onChange={event => setMemberQuery(event.target.value)} minLength={2} required /></label><button>Rechercher</button></form>
-          {memberResults.length > 0 && <><label>Rôle dans la commission (facultatif)<input value={role} onChange={event => setRole(event.target.value)} maxLength={150} placeholder="Membre" /></label><ul className="member-list">{memberResults.map(member => <li key={member.id}><button className="member-link" onClick={() => void addMember(member.id)}><strong>{member.firstName} {member.lastName}</strong><span>Ajouter</span></button></li>)}</ul></>}
-        </section>}
-      </div>}
     </div>
   </main>;
 }
@@ -511,7 +386,7 @@ function OutingPage() {
     if (!window.confirm(`Supprimer la sortie du ${outing.startsOn} à ${outing.location} ?`)) return;
     try { await memberRequest(`/api/sorties/${outing.id}`, { method: "DELETE" }); setSelected(null); await load(); } catch (error) { setMessage(error instanceof RequestError ? error.message : "Suppression indisponible."); }
   }
-  return <main><header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Sorties</h1><p>Gestion des sorties du club</p></header>
+  return <main><header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Sorties</h1><p>Gestion des sorties du club</p></header>
     <div className="member-toolbar"><button onClick={() => { setSelected(null); setCreating(true); }}>Nouvelle sortie</button></div>{message && <p role="alert">{message}</p>}
     <div className="member-layout"><section><h2>Liste des sorties</h2>{outings.length === 0 ? <p>Aucune sortie.</p> : <ul className="member-list">{outings.map(outing => <li key={outing.id}><button className="member-link" onClick={() => { setSelected(outing); setCreating(false); }}><strong>{outing.startsOn} — {outing.location}</strong><span>{outing.meetingTime ? `Rendez-vous ${outing.meetingTime} · ` : ""}{outingStatuses.find(([value]) => value === outing.status)?.[1] ?? outing.status} · {outing.capacity === null ? "Inscriptions illimitées" : `${outing.capacity} place${outing.capacity > 1 ? "s" : ""}`}</span>{(outing.organizer || outing.divingDirector) && <span>{outing.organizer ? `Organisateur : ${outing.organizer}` : ""}{outing.organizer && outing.divingDirector ? " · " : ""}{outing.divingDirector ? `DP : ${outing.divingDirector}` : ""}</span>}{outing.description && <span>{outing.description}</span>}</button></li>)}</ul>}</section>
       {(creating || selected) && <div><OutingForm outing={selected} onSaved={saved} onCancel={() => { setSelected(null); setCreating(false); }} />{selected && <><RegistrationFormEditor outing={selected} /><p><a href={`/inscriptions/${selected.registrationToken}`}>Ouvrir le formulaire d’inscription</a></p><button className="secondary-action" onClick={() => void remove(selected)}>Supprimer la sortie</button></>}</div>}
@@ -635,7 +510,7 @@ function SettingsPage({ isAdmin }: { isAdmin: boolean }) {
     finally { setPending(false); }
   }
   if (!isAdmin) return <main><h1>Accès réservé aux administrateurs</h1><p>Vous n’avez pas accès aux paramètres de l’application.</p></main>;
-  return <main><header><nav><a href="/">Adhérents</a><a href="/commissions">Commissions</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Paramètres de l’application</h1><p>Configuration générale du club</p></header>
+  return <main><header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Paramètres de l’application</h1><p>Configuration générale du club</p></header>
     {isAdmin && <section aria-labelledby="invitation-title"><h2 id="invitation-title">Accès des adhérents</h2><AdminInvitation /></section>}
     <form className="member-form" onSubmit={save}><label>Icône de l’application<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" onChange={chooseIcon} /></label>{values.appIconData && <img className="app-icon-preview" src={values.appIconData} alt="Aperçu de l’icône" />}<label>Adresse e-mail d’expédition<input type="email" value={values.emailFrom ?? ""} onChange={event => setValues({ ...values, emailFrom: event.target.value })} placeholder="club@example.org" /></label><label>Adresse e-mail du groupe pour les sorties<input type="email" value={values.outingsEmail ?? ""} onChange={event => setValues({ ...values, outingsEmail: event.target.value })} placeholder="sorties@example.org" /></label><button disabled={pending}>Enregistrer les paramètres</button>{message && <p role="status">{message}</p>}</form>
   </main>;
@@ -1024,7 +899,7 @@ function SafetyApp() {
 function App() {
   if (window.location.pathname.startsWith("/securite")) return <SafetyApp />;
   const registrationMatch = window.location.pathname.match(/^\/inscriptions\/([^/]+)/);
-  return <AuthGate>{session => registrationMatch ? <RegistrationPage token={registrationMatch[1]} /> : window.location.pathname.startsWith("/commissions") ? <CommissionPage />
+  return <AuthGate>{session => registrationMatch ? <RegistrationPage token={registrationMatch[1]} />
     : window.location.pathname.startsWith("/sorties") ? <OutingPage /> : window.location.pathname.startsWith("/parametres") ? <SettingsPage isAdmin={session.role === "admin"} /> : <MemberPage />}</AuthGate>;
 }
 

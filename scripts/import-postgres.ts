@@ -5,7 +5,7 @@ const sourceUrl = process.env.DATABASE_URL;
 if (!sourceUrl) throw new Error("DATABASE_URL doit pointer vers la base PostgreSQL source.");
 const destinationPath = sqliteDatabasePath(process.env.DATABASE_PATH);
 const tables = [
-  "app_user", "member", "commission", "outing", "commission_member", "outing_registration",
+  "app_user", "member", "outing", "outing_registration",
   "outing_registration_form", "outing_member_registration", "safety_sheet", "safety_participant",
   "safety_snapshot", "safety_mutation", "app_setting", "app_session",
 ];
@@ -16,7 +16,7 @@ const destination = openSqliteDatabase(destinationPath);
 try {
   await migrateSqliteDatabase(destination, new URL("../migrations/sqlite/", import.meta.url));
   const existing = destination.prepare(`SELECT
-    (SELECT count(*) FROM member) + (SELECT count(*) FROM commission) + (SELECT count(*) FROM outing) +
+    (SELECT count(*) FROM member) + (SELECT count(*) FROM outing) +
     (SELECT count(*) FROM safety_sheet) + (SELECT count(*) FROM app_session) +
     (SELECT count(*) FROM app_setting) AS count`).get() as { count: number };
   if (existing.count > 0) throw new Error("La base SQLite cible contient déjà des données métier. Choisir un fichier vierge.");

@@ -8,7 +8,6 @@
 - [x] Interface de liste, recherche et fiche.
 - [x] Tests du domaine, de l'API et du parcours principal.
 - [x] Données de démonstration exclusivement fictives.
-- [x] Commissions et rattachement des adhérents avec rôle facultatif.
 
 L'authentification Better Auth utilise Google OAuth lorsqu'il est configuré.
 Le lien magique e-mail et son adaptateur de livraison restent à brancher.

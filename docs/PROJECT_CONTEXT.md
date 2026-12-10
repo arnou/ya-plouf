@@ -16,8 +16,7 @@
 - GitHub issue #13: https://github.com/arnou/ya-plouf/issues/13 — 'Initialiser la feuille de sécurité depuis les inscriptions'. Its initial acceptance criteria were DP-triggered initialization, manual add/remove, and reimport without overwriting validated edits.
 
 ## Product scope actuel
-Le projet repart avec un MVP limité à la gestion du référentiel des adhérents
-et des commissions.
+Le projet repart avec un MVP limité à la gestion du référentiel des adhérents.
 L'interface doit permettre de lister, rechercher, créer, modifier, archiver et
 réactiver une fiche adhérent. Une fiche contient l'identité, des coordonnées
 facultatives, le niveau détenu, les qualifications complémentaires et la date
@@ -32,11 +31,6 @@ gestion complète des sorties. Le hors-ligne et les finances sont reportés.
 
 ### Members
 Identity/contact details; currently held diving level; teaching level (E1/E2/MF1/MF2); complementary qualifications; last CACI (medical fitness certificate) date. Never confuse held qualification with target qualification in training.
-
-### Commissions
-The MVP supports commission creation and update, member consultation, adding a
-member once per commission, an optional commission-specific role, and removal
-without deleting the member.
 
 ### Outings and registrations
 Responsible user creates outing with location/date/time/capacity. Configurable templates produce a self-hosted member signup form, email invitation with form link, and a shared Google Calendar event through an interchangeable adapter. Registrations have confirmed/waitlisted/cancelled states; no duplicate signup. Responsible user manages registrations; DP prepares safety sheet.

@@ -2,12 +2,10 @@ import { createApi } from "./http.ts";
 import { createBetterAuth } from "./better-auth.ts";
 import { betterAuthSession } from "./better-auth-session.ts";
 import { members } from "../../packages/application/members.ts";
-import { commissions } from "../../packages/application/commissions.ts";
 import { outings } from "../../packages/application/outings.ts";
 import { registrations } from "../../packages/application/registrations.ts";
 import { safetySheets } from "../../packages/application/safety-sheets.ts";
 import { settings } from "../../packages/application/settings.ts";
-import { d1CommissionStore } from "../../packages/persistence-d1/commission-store.ts";
 import type { D1Database } from "../../packages/persistence-d1/database.ts";
 import { d1MemberStore } from "../../packages/persistence-d1/member-store.ts";
 import { d1MemberAccountStore } from "../../packages/persistence-d1/member-account-store.ts";
@@ -50,7 +48,6 @@ export default {
     const service = safetySheets({ store: d1SafetyStore(env.DB), now: () => new Date().toISOString(), id: () => crypto.randomUUID(), digest: data => digest(env.SAFETY_SIGNING_KEY, data) });
     const memberAccountStore = d1MemberAccountStore(env.DB);
     const api = createApi(service, safetyAuth.authenticate, env.WEB_ORIGIN, members(d1MemberStore(env.DB), () => new Date().toISOString(), () => crypto.randomUUID()),
-      commissions(d1CommissionStore(env.DB), () => new Date().toISOString(), () => crypto.randomUUID()),
       outings(d1OutingStore(env.DB), () => crypto.randomUUID(), "00000000-0000-0000-0000-000000000001"),
       registrations(d1RegistrationStore(env.DB), () => crypto.randomUUID()), settings(d1SettingsStore(env.DB)),
       betterAuthSession(auth, memberAccountStore, env.PREVIEW_AUTH_MODE === "true"), request => auth.handler(request),
