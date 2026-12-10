@@ -94,8 +94,9 @@ test("les adaptateurs D1 partagent le schéma SQLite et gardent les inscriptions
 
   const settings = d1SettingsStore(db);
   assert.equal((await settings.get()).emailFrom, null);
-  await settings.save({ appIconData: null, emailFrom: "club@example.test", outingsEmail: "sorties@example.test" });
+  await settings.save({ appIconData: null, emailFrom: "club@example.test", outingsEmail: "sorties@example.test", wetsuitSizes: ["Homme M"] });
   assert.equal((await settings.get()).emailFrom, "club@example.test");
+  assert.deepEqual((await settings.get()).wetsuitSizes, ["Homme M"]);
 
   const safety = safetySheets({ store: d1SafetyStore(db), now: () => "2030-01-01T12:00:00.000Z", id: randomUUID, digest: async value => JSON.stringify(value) });
   const preview = await safety.view(outingId, directorId);
