@@ -8,7 +8,7 @@ export function sqliteMemberAccountStore(database: DatabaseSync): MemberAccountS
       return row?.role ?? null;
     },
     async membersForUser(userId) {
-      return database.prepare(`SELECT m.id, m.first_name AS firstName, m.last_name AS lastName
+      return database.prepare(`SELECT m.id, m.first_name AS firstName, m.last_name AS lastName, m.photo_data AS photoData
         FROM member_account a JOIN member m ON m.id = a.member_id
         WHERE a.user_id = ? AND m.status = 'active' ORDER BY m.last_name COLLATE NOCASE, m.first_name COLLATE NOCASE`)
         .all(userId) as LinkedMember[];

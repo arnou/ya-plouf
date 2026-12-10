@@ -1,16 +1,19 @@
-:root { font-family: system-ui, sans-serif; color: #17313a; background: #f4f8f9; line-height: 1.5; }
+:root { font-family: system-ui, sans-serif; color: #17313a; background: linear-gradient(rgba(240, 249, 252, .76), rgba(240, 249, 252, .76)), url("/fond.jpg") center / cover fixed no-repeat; line-height: 1.5; }
 body { margin: 0; }
-main { max-width: 70rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+main { box-sizing: border-box; width: calc(100% - 15rem); max-width: 70rem; margin: 0 auto 0 13rem; padding: clamp(1rem, 4vw, 3rem); }
 h1, h2 { line-height: 1.2; }
 h1 { border-bottom: 3px solid #167181; padding-bottom: 1rem; }
 h2 { font-size: 1.4rem; }
-nav { display: flex; gap: 1rem; margin-bottom: 1rem; }
-nav a { color: #125e6e; font-weight: 600; }
+nav { position: fixed; inset: 0 auto 0 0; z-index: 4; display: flex; flex-direction: column; gap: .45rem; width: 11rem; padding: 4.25rem .65rem 1rem; background: rgba(224, 243, 250, .97); border-right: 1px solid #b7dbe8; box-shadow: 2px 0 12px rgba(20, 66, 83, .12); }
+nav a { display: block; padding: .65rem .8rem; border-radius: .45rem; color: #155e75; font-weight: 650; text-decoration: none; }
+nav a:hover, nav a:focus-visible { background: #c9eaf4; color: #10495b; }
 section { margin-block: 2rem; }
 form, label { display: grid; gap: .4rem; }
 form { max-width: 30rem; gap: .85rem; }
 input, button { font: inherit; border-radius: .35rem; padding: .45rem .7rem; }
 input { border: 1px solid #657c86; min-width: 0; }
+.input-error { border-color: #b42318; box-shadow: 0 0 0 1px #b42318; }
+.field-error { color: #b42318; font-size: .85rem; }
 textarea, select { font: inherit; border: 1px solid #657c86; border-radius: .35rem; padding: .45rem .7rem; background: white; }
 button { background: #125e6e; border: 1px solid transparent; color: white; cursor: pointer; width: fit-content; }
 button:disabled { opacity: .65; cursor: default; }
@@ -36,6 +39,7 @@ details form { margin-top: 1rem; }
 .member-toolbar form { display: flex; flex-direction: row; align-items: end; max-width: none; }
 .member-toolbar form label { min-width: min(24rem, 70vw); }
 .member-layout { display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(20rem, 1.2fr); gap: 2rem; align-items: start; }
+.member-page-layout { display: block; }
 .member-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
 .member-list li { border: 1px solid #ccdbe1; border-radius: .5rem; background: white; }
 .member-list li.archived { opacity: .7; }
@@ -53,6 +57,14 @@ details form { margin-top: 1rem; }
 .member-link em { font-size: .8rem; color: #79461a; }
 .member-list-photo { width: 4rem; height: 4rem; border: 3px solid #1976a3; border-radius: 50%; object-fit: cover; background: #e7f2f7; }
 .member-list-photo-placeholder { display: grid; place-items: center; color: #1976a3; font-weight: 700; font-style: normal; }
+.member-expanded { padding: .25rem 1rem 1rem; border-top: 1px solid #d5e2e7; }
+.member-expanded .member-form { border: 0; padding: 1rem 0; }
+.member-expanded-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.member-form-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.member-form-header h2 { margin: 0; }
+.member-form-header-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.member-form-header-actions .secondary-action { margin-top: 0; }
+.caci-validate-button { padding: .45rem .55rem; font-size: .85rem; }
 .member-form { margin: 0; padding: 1rem; border: 1px solid #ccdbe1; border-radius: .5rem; background: white; }
 .form-actions { display: flex; gap: .75rem; flex-wrap: wrap; }
 .competencies { display: grid; gap: .35rem; border: 1px solid #ccdbe1; padding: .75rem; }
@@ -60,11 +72,16 @@ details form { margin-top: 1rem; }
 .member-photo-preview { display: block; width: 8rem; height: 8rem; object-fit: cover; border-radius: .5rem; border: 1px solid #ccdbe1; }
 .form-actions button[type="button"], .secondary-action { background: #526b74; }
 .secondary-action { margin-top: .75rem; }
-.session-toolbar { max-width: 70rem; margin: auto; padding: 1rem clamp(1rem, 4vw, 3rem) 0; text-align: right; }
-.safety-navigation { margin-left: 3.25rem; }
-.app-icon { position: fixed; top: 1rem; left: 1rem; z-index: 2; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border: 0; padding: 0; border-radius: .55rem; background: #125e6e; color: white; font-weight: 700; overflow: hidden; }
+.session-toolbar { box-sizing: border-box; width: calc(100% - 15rem); max-width: 70rem; margin: 0 auto 0 13rem; padding: 1rem clamp(1rem, 4vw, 3rem) 0; text-align: right; }
+.account-menu { position: relative; display: inline-flex; vertical-align: middle; margin-left: .75rem; text-align: left; }
+.account-avatar { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; overflow: hidden; border: 2px solid #167181; border-radius: 50%; padding: 0; background: #d7eff5; color: #155e75; font-weight: 700; cursor: pointer; }
+.account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.account-sign-out { position: absolute; top: calc(100% + .4rem); right: 0; z-index: 6; white-space: nowrap; }
+.app-shell:not(.app-shell-admin) nav a[href="/parametres"] { display: none; }
+.safety-navigation { margin-left: 0; }
+.app-icon { position: fixed; top: 1rem; left: 1rem; z-index: 5; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border: 0; padding: 0; border-radius: .55rem; background: rgba(224, 243, 250, .97); color: #155e75; font-weight: 700; overflow: hidden; }
 .app-icon img, .logo-confetti-piece img { width: 100%; height: 100%; object-fit: cover; }
-.logo-confetti { position: fixed; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.logo-confetti { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; }
 .logo-confetti-piece { position: absolute; top: 1.8rem; left: 1.8rem; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; overflow: hidden; border-radius: .2rem; background: #125e6e; color: white; font-size: .55rem; font-weight: 700; animation: logo-confetti .85s ease-out both; }
 .logo-confetti-piece:nth-child(3n + 1) { background: #1976a3; }
 .logo-confetti-piece:nth-child(3n + 2) { background: #2f855a; }
@@ -76,4 +93,10 @@ details form { margin-top: 1rem; }
 @media (prefers-reduced-motion: reduce) { .logo-confetti { visibility: hidden; } }
 .app-icon-preview { width: 8rem; height: 8rem; object-fit: contain; border: 1px solid #ccdbe1; border-radius: .5rem; background: white; }
 .caci-validation { color: #2f855a; font-size: .9rem; }
-@media (max-width: 700px) { .member-layout { grid-template-columns: 1fr; } .member-toolbar form { flex-direction: column; align-items: stretch; width: 100%; } }
+@media (max-width: 700px) {
+  main, .session-toolbar { width: 100%; margin-left: 0; }
+  nav { position: sticky; inset: 0 0 auto; flex-direction: row; justify-content: center; gap: .2rem; width: auto; padding: .5rem .35rem .5rem 3.5rem; border-right: 0; border-bottom: 1px solid #b7dbe8; box-shadow: 0 2px 10px rgba(20, 66, 83, .12); }
+  nav a { padding: .5rem .55rem; font-size: .9rem; }
+  .member-layout { grid-template-columns: 1fr; }
+  .member-toolbar form { flex-direction: column; align-items: stretch; width: 100%; }
+}
