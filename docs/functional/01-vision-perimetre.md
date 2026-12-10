@@ -7,7 +7,7 @@ adhérents d'un club de plongée. Cette base servira ensuite aux sorties, aux
 inscriptions et à la préparation des feuilles de sécurité.
 
 Le premier livrable doit rester petit, compréhensible et utilisable seul. Il
-couvre aujourd'hui le référentiel des adhérents et les commissions, sans
+couvre aujourd'hui le référentiel des adhérents, sans
 encore gérer le cycle de vie d'une sortie.
 
 ## MVP — gestion des adhérents
@@ -21,17 +21,6 @@ L'application permet de :
 - archiver un adhérent qui n'est plus actif ;
 - réactiver un adhérent archivé ;
 - distinguer les adhérents actifs des adhérents archivés.
-
-## Commissions
-
-Le MVP permet également de :
-
-- créer et modifier une commission ;
-- consulter ses membres ;
-- rattacher un adhérent une seule fois à une commission ;
-- lui attribuer le rôle par défaut `Membre` ou un rôle libre propre à la
-  commission ;
-- retirer un adhérent sans supprimer sa fiche.
 
 Une fiche contient les informations utiles au référentiel :
 

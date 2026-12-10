@@ -22,7 +22,6 @@ function apiForOrigin(origin: string) {
     undefined,
     undefined,
     undefined,
-    undefined,
     {
       authenticate: async () => "user-1",
       session: async () => ({ authenticated: true, authorized: true, userId: "user-1", name: "Test Membre", email: "test@example.test", emailVerified: true, role: "member", members: identity.members }),

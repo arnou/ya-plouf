@@ -9,7 +9,7 @@ export function d1MemberAccountStore(database: D1Database): MemberAccountStore {
       return row?.role ?? null;
     },
     async membersForUser(userId) {
-      return all(database, `SELECT m.id, m.first_name AS firstName, m.last_name AS lastName
+      return all(database, `SELECT m.id, m.first_name AS firstName, m.last_name AS lastName, m.photo_data AS photoData
         FROM member_account a JOIN member m ON m.id = a.member_id
         WHERE a.user_id = ? AND m.status = 'active' ORDER BY m.last_name COLLATE NOCASE, m.first_name COLLATE NOCASE`, userId);
     },

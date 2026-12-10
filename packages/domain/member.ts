@@ -28,6 +28,18 @@ export type Member = {
 export type MemberInput = Omit<Member, "id" | "status" | "createdAt" | "updatedAt" | "caciValidatedAt" | "caciValidatedBy" | "caciAttachmentData" | "caciAttachmentName">
   & { caciAttachmentData?: string | null; caciAttachmentName?: string | null };
 
+export function isValidPhoneNumber(value: string): boolean {
+  if (!/^\+?[\d\s().-]+$/.test(value)) return false;
+  const digits = value.replace(/\D/g, "");
+  if (value.trimStart().startsWith("+")) return digits.length >= 8 && digits.length <= 15;
+  if (digits.startsWith("00")) return digits.length >= 10 && digits.length <= 17;
+  return digits.length === 10 || (digits.length === 11 && digits.startsWith("33"));
+}
+
+export function isValidEmailAddress(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 export function isValidCalendarDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
@@ -71,7 +83,9 @@ export function validateMemberInput(input: MemberInput): string[] {
   if (input.firstName.trim().length > 100) errors.push("first_name_too_long");
   if (input.lastName.trim().length > 100) errors.push("last_name_too_long");
   if (input.email && input.email.trim().length > 320) errors.push("email_too_long");
+  if (input.email?.trim() && !isValidEmailAddress(input.email.trim())) errors.push("invalid_email");
   if (input.phone && input.phone.trim().length > 50) errors.push("phone_too_long");
+  if (input.phone?.trim() && !isValidPhoneNumber(input.phone.trim())) errors.push("invalid_phone");
   if (!input.heldLevel?.trim()) errors.push("held_level_required");
   if (input.heldLevel && input.heldLevel.trim().length > 100) errors.push("held_level_too_long");
   if (input.teachingLevel && !TEACHING_LEVELS.includes(input.teachingLevel.trim() as typeof TEACHING_LEVELS[number])) errors.push("invalid_teaching_level");

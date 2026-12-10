@@ -3,15 +3,13 @@
 [Dépôt GitHub](https://github.com/arnou/ya-plouf)
 
 Application open source **AGPL-3.0-only** de gestion de clubs de plongée. Le
-premier objectif est un référentiel simple pour gérer la liste des adhérents
-et leurs commissions.
+premier objectif est un référentiel simple pour gérer la liste des adhérents.
 
 ## Périmètre actuel
 
 Le MVP couvre la création, la consultation, la recherche, la modification,
-l'archivage et la réactivation des fiches adhérents, ainsi que la création des
-commissions et le rattachement des adhérents avec un rôle facultatif. Better
-Auth gère les sessions. Google OAuth est configurable ; l'envoi des liens
+l'archivage et la réactivation des fiches adhérents. Better Auth gère les
+sessions. Google OAuth est configurable ; l'envoi des liens
 magiques attend le choix d'un fournisseur e-mail. L'accès applicatif nécessite
 un rattachement explicite par invitation à une fiche adhérent.
 
@@ -69,7 +67,6 @@ Le domaine TypeScript contient les règles métier. Les cas d’usage s’appuie
 
 - [Cahier des charges](docs/README.md)
 - [Gestion des adhérents](docs/functional/02-gestion-adherents.md)
-- [Commissions](docs/functional/03-commissions.md)
 - [Architecture cible](docs/architecture/README.md)
 - [Previews Cloudflare par pull request](docs/deployment/cloudflare-preview.md)
 - [Migration PostgreSQL, sauvegarde et restauration SQLite](docs/deployment/sqlite.md)

@@ -111,7 +111,7 @@ jobs:
         run: |
           api="https://ya-plouf-api-pr-${{ github.event.pull_request.number }}.${WORKERS_SUBDOMAIN}.workers.dev"
           reset_database() {
-            npx wrangler@4 d1 execute "$D1_NAME" --remote --command "DELETE FROM safety_mutation; DELETE FROM safety_snapshot; DELETE FROM safety_participant; DELETE FROM safety_sheet; DELETE FROM outing_registration_form; DELETE FROM outing_member_registration; DELETE FROM outing_registration; DELETE FROM commission_member; DELETE FROM commission; DELETE FROM outing; DELETE FROM member_invitation; DELETE FROM member_account; DELETE FROM auth_session; DELETE FROM auth_account; DELETE FROM auth_verification; DELETE FROM app_session; DELETE FROM member; DELETE FROM app_user WHERE id <> '00000000-0000-0000-0000-000000000001'; DELETE FROM app_setting;"
+            npx wrangler@4 d1 execute "$D1_NAME" --remote --command "DELETE FROM safety_mutation; DELETE FROM safety_snapshot; DELETE FROM safety_participant; DELETE FROM safety_sheet; DELETE FROM outing_registration_form; DELETE FROM outing_member_registration; DELETE FROM outing_registration; DELETE FROM outing; DELETE FROM member_invitation; DELETE FROM member_account; DELETE FROM auth_session; DELETE FROM auth_account; DELETE FROM auth_verification; DELETE FROM app_session; DELETE FROM member; DELETE FROM app_user WHERE id <> '00000000-0000-0000-0000-000000000001'; DELETE FROM app_setting;"
           }
           finish() {
             result=$?

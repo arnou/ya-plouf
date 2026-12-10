@@ -23,7 +23,7 @@ packages/persistence-sqlite/   # adaptateur SQLite local
 packages/persistence-d1/       # adaptateur Cloudflare D1 (à implémenter)
 ```
 
-Le référentiel adhérents et les commissions sont implémentés. La feuille de
+Le référentiel adhérents est implémenté. La feuille de
 sécurité possède un domaine, des cas d'usage et un adaptateur PostgreSQL, mais
 reste un prototype. La gestion des sorties et des inscriptions doit être
 ajoutée avant de constituer un parcours produit complet.
@@ -36,15 +36,6 @@ ajoutée avant de constituer un parcours produit complet.
 - `PATCH /api/members/:id`
 - `POST /api/members/:id/archive`
 - `POST /api/members/:id/restore`
-
-Commissions :
-
-- `GET /api/commissions`
-- `POST /api/commissions`
-- `GET /api/commissions/:id`
-- `PATCH /api/commissions/:id`
-- `POST /api/commissions/:id/members`
-- `DELETE /api/commissions/:id/members/:memberId`
 
 Prototype feuille de sécurité :
 
@@ -83,7 +74,7 @@ attribution admin exige un jeton d'initialisation et une session avec e-mail
 vérifié.
 
 Les comptes adhérents peuvent consulter l'application ; les écritures du
-référentiel, des commissions, des sorties et des paramètres sont réservées
+référentiel, des sorties et des paramètres sont réservées
 au rôle administrateur pour le moment. Les permissions fines organisateur/DP
 restent à préciser.
 
