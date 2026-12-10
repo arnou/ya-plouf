@@ -10,13 +10,14 @@
 - [x] Données de démonstration exclusivement fictives.
 - [x] Commissions et rattachement des adhérents avec rôle facultatif.
 
-La connexion actuelle par e-mail sans mot de passe doit rester limitée à un
-environnement local ou de confiance.
+L'authentification Better Auth utilise Google OAuth lorsqu'il est configuré.
+Le lien magique e-mail et son adaptateur de livraison restent à brancher.
 
 ## Étape 2 — Accès et qualité du référentiel
 
-- [x] Connexion simple par e-mail et sessions serveur.
-- [ ] Comptes utilisateurs complets, rôles et permissions.
+- [x] Comptes Better Auth, sessions et rattachement explicite par invitation.
+- [x] Rôles administrateur/adhérent avec protection des écritures de gestion.
+- [ ] Permissions fines par rôle métier.
 - [ ] Journal des modifications sensibles.
 - [ ] Politique de conservation et d'effacement.
 - [ ] Validation métier détaillée des qualifications et du CACI.

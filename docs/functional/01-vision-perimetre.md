@@ -46,19 +46,19 @@ Une fiche contient les informations utiles au référentiel :
 Le niveau détenu est le niveau déjà obtenu. Un niveau préparé dans le cadre
 d'une future formation ne doit pas être enregistré comme niveau détenu.
 
-## Accès provisoire
+## Accès et authentification
 
-L'interface demande l'adresse e-mail d'un adhérent actif. Une adresse inconnue
-ou une session déconnectée n'autorise aucun accès aux adhérents, commissions ou
-sorties. Cette connexion sans mot de passe est uniquement adaptée au
-développement ou à une installation locale de confiance.
+Better Auth gère les sessions. Google OAuth est configurable ; le lien magique
+e-mail sera activé lorsqu'un fournisseur d'envoi sera choisi. Un compte
+authentifié n'accède à l'application qu'après son rattachement explicite à une
+fiche par invitation temporaire à usage unique. L'adresse e-mail seule ne
+détermine jamais quelle fiche est utilisée, ce qui permet à plusieurs membres
+d'une famille de partager une adresse.
 
-Lorsque la base ne contient aucun adhérent, un parcours d'initialisation permet
-de créer le premier adhérent puis ouvre automatiquement sa session. Ce parcours
-est refusé dès qu'une fiche existe.
-
-Les rôles, permissions et une authentification robuste seront traités dans une
-étape dédiée, avant toute exposition publique de l'application.
+La première attribution administrateur exige une adresse vérifiée et un jeton
+d'initialisation fourni par l'exploitant. Les previews de PR disposent d'un
+mode de démonstration public, limité à une base fictive éphémère. Les
+permissions fines par rôle métier restent à compléter.
 
 ## Prochaine étape : sorties et inscriptions
 

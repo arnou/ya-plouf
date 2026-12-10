@@ -100,9 +100,12 @@ et la conformité.
 - `POST /api/members/:id/archive` — archivage ;
 - `POST /api/members/:id/restore` — réactivation.
 
-L'API exige une session obtenue avec l'adresse e-mail d'un adhérent actif. Les
-sessions sont transmises par cookie HttpOnly. Cette connexion simple reste
-destinée à un environnement de confiance.
+L'API utilise Better Auth et des cookies de session HttpOnly. Un compte doit
+être rattaché explicitement à une fiche adhérent avant d'accéder aux données.
+Le lien se fait par invitation temporaire à usage unique et l'adresse du
+compte doit être vérifiée. Plusieurs fiches d'une même famille peuvent être
+rattachées au même compte.
 
-Si la base est vide, `POST /api/auth/bootstrap` permet de créer le premier
-adhérent et d'ouvrir sa session. L'endpoint est ensuite refusé.
+La première attribution administrateur exige une session avec adresse
+vérifiée et un jeton d'initialisation configuré par l'exploitant. Les
+modifications du référentiel sont réservées au rôle administrateur.

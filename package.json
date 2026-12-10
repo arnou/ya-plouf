@@ -8,8 +8,13 @@
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
-  "engines": { "node": ">=22.19" },
-  "workspaces": ["apps/*", "packages/*"],
+  "engines": {
+    "node": ">=22.19"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "lint": "biome lint apps packages scripts tests",
     "check": "tsc --noEmit",
@@ -17,7 +22,10 @@
     "build": "tsc --noEmit && vite build apps/web",
     "start": "node --experimental-strip-types apps/api/node.ts",
     "dev:web": "vite apps/web",
-    "migrate": "node --experimental-strip-types scripts/migrate.ts",
+    "migrate": "node --experimental-strip-types scripts/migrate-sqlite.ts",
+    "migrate:sqlite": "node --experimental-strip-types scripts/migrate-sqlite.ts",
+    "import:postgres": "node --experimental-strip-types scripts/import-postgres.ts",
+    "verify:backup": "node --experimental-strip-types scripts/verify-sqlite-backup.ts",
     "demo": "node --experimental-strip-types scripts/demo.ts",
     "import:members": "node --experimental-strip-types scripts/import-members.ts",
     "merge:members-csv": "node --experimental-strip-types scripts/merge-member-csv.ts",
@@ -25,6 +33,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.19.0",
+    "better-auth": "1.7.30",
     "hono": "^4.10.0",
     "pg": "^8.16.0",
     "react": "^19.2.0",
@@ -32,11 +41,11 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.8",
     "@types/node": "^22.19.0",
     "@types/pg": "^8.15.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "@biomejs/biome": "^2.6.8",
     "typescript": "^5.9.3",
     "vite": "^7.2.0"
   }

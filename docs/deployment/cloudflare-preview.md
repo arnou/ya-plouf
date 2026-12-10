@@ -1,63 +1,47 @@
 # Previews Cloudflare par pull request
 
-Cette configuration déploie une preview du frontend sur Cloudflare Pages et
-une API Hono sur Cloudflare Workers pour chaque pull request interne.
-
-## Architecture
-
-- Supabase fournit le PostgreSQL de recette.
-- Un schéma `preview_pr_<numéro>` est créé dans ce projet pour chaque PR.
-- Hyperdrive expose la connexion PostgreSQL au Worker.
-- Le Worker fixe le `search_path` sur le schéma de la PR.
-- Le Worker n’autorise les appels navigateur que depuis l’URL Pages de la même PR.
-- Les migrations et les données de démonstration restent fictives.
-- Les PR provenant d’un fork n’utilisent aucun secret et ne sont pas déployées.
-
-Le plan gratuit Supabase suffit pour une première démonstration, mais il limite
-le nombre de projets actifs et peut mettre en pause les projets inactifs. La
-séparation par schéma permet plusieurs PR sans créer un projet Supabase par PR.
+Le workflow déploie le frontend sur Cloudflare Pages et l’API Hono sur Workers
+pour chaque PR interne. Chaque déploiement recrée une base D1 vide dédiée à la
+PR et applique les migrations partagées avec SQLite.
 
 ## Prérequis
 
-1. Créer un projet Supabase dédié à la recette et récupérer une URL PostgreSQL.
-2. Créer une configuration Hyperdrive pointant vers cette URL.
-3. Le workflow crée automatiquement, si nécessaire, un projet Cloudflare Pages
-   nommé `ya-plouf` dans le compte ciblé.
-4. Configurer Cloudflare Access devant les URLs Pages et Workers.
-5. Ajouter les secrets suivants au dépôt GitHub :
-
-   - `PREVIEW_DATABASE_URL`
-   - `PREVIEW_HYPERDRIVE_ID`
-   - `PREVIEW_SAFETY_SIGNING_KEY`
+1. Créer un projet Cloudflare Pages nommé `ya-plouf` (le workflow le crée s’il
+   n’existe pas).
+2. Créer un jeton API Cloudflare limité aux opérations Workers, Pages et D1.
+3. Ajouter les secrets suivants dans GitHub :
    - `CLOUDFLARE_ACCOUNT_ID`
    - `CLOUDFLARE_API_TOKEN`
-   - `CLOUDFLARE_WORKERS_SUBDOMAIN` : uniquement le sous-domaine Workers de
-     votre compte, par exemple `mon-club`, sans `https://` ni `.workers.dev`
+   - `CLOUDFLARE_WORKERS_SUBDOMAIN` : sous-domaine de votre compte, sans
+     `https://` ni `.workers.dev`
+   - `PREVIEW_SAFETY_SIGNING_KEY` : valeur aléatoire d’au moins 32 caractères
 
-Le jeton Cloudflare doit seulement disposer des permissions nécessaires à
-Workers, Pages et Hyperdrive. Aucun secret ne doit être disponible pour une PR
-provenant d’un dépôt externe.
+Les PR de dépôts fork passent les contrôles, mais ne reçoivent aucun secret et
+ne sont pas déployées.
 
 ## Fonctionnement
 
-Le workflow `.github/workflows/preview.yml` exécute les contrôles, crée le
-schéma PostgreSQL, déploie le frontend puis l’API avec l’origine Pages réelle,
-et publie l’URL retournée par Wrangler dans la PR. Le provisionnement
-enregistre chaque fichier de migration dans la table
-`schema_migration` du schéma concerné : un nouveau commit réutilise donc le
-même schéma sans rejouer les migrations déjà appliquées. Un nouveau commit
-réutilise le même schéma et met à jour les déploiements.
+Le workflow `.github/workflows/preview.yml` supprime l’éventuelle base D1 de
+la PR, en crée une nouvelle en région Europe, applique les migrations de
+`migrations/sqlite/`, construit et déploie le frontend puis le Worker. La
+preview active un bouton de connexion de démonstration et un rôle administrateur
+sur des données fictives. L'accès est ouvert à toute personne disposant de
+l'URL ; la base est isolée par PR et remise à zéro après le contrôle automatisé.
+Cette option n'est activée que dans le fichier de configuration temporaire du
+workflow.
 
-À la fermeture de la PR, le workflow supprime le schéma correspondant. Les
-ressources Cloudflare sont nommées avec le numéro de PR afin de permettre une
-suppression manuelle en cas d’échec du workflow.
+À la fermeture de la PR, le workflow supprime la base D1, le Worker et le
+déploiement Pages associés. Si un workflow est interrompu avant le nettoyage,
+la base peut être supprimée manuellement avec `wrangler d1 delete
+ya-plouf-pr-<numéro> --skip-confirmation`.
 
-## Limites connues
+## Limites
 
-- La protection Cloudflare Access doit être configurée dans le tableau de bord
-  ou par une automatisation Cloudflare séparée ; elle n’est pas désactivée par
-  le workflow.
-- Le plan gratuit Supabase ne fournit pas de sauvegardes automatiques et peut
-  mettre en pause une base inactive.
 - Les previews ne sont pas destinées à la production et ne doivent jamais
   recevoir de données personnelles ou de secrets de production.
+- La protection Cloudflare Access doit être configurée séparément si elle est
+  requise pour le projet.
+- Le démarrage de la preview est testé sur une vraie base D1 distante créée
+  pour la PR ; l’émulateur local Wrangler peut nécessiter `workerd`, dont le
+  binaire Linux générique n’est pas directement exécutable dans certains
+  environnements NixOS.

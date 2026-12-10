@@ -3,13 +3,15 @@ main = "apps/api/worker.ts"
 compatibility_date = "2026-11-19"
 compatibility_flags = ["nodejs_compat"]
 
-[[hyperdrive]]
-binding = "HYPERDRIVE"
-# Renseigner l'identifiant Hyperdrive du projet Supabase de recette.
-id = "00000000000000000000000000000000"
+[[d1_databases]]
+binding = "DB"
+database_name = "ya-plouf-preview"
+# Remplacer par l'identifiant de la base D1 créée pour cet environnement.
+database_id = "00000000000000000000000000000000"
+migrations_dir = "migrations/sqlite"
 
 [vars]
-PREVIEW_SCHEMA = "preview_pr_0"
 WEB_ORIGIN = "https://pr-0.ya-plouf.pages.dev"
+PREVIEW_AUTH_MODE = "false"
 
 # SAFETY_SIGNING_KEY doit être ajouté avec `wrangler secret put`.

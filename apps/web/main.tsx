@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent, CSSProperties, FormEvent, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Action, SafetyView } from "../../packages/application/safety-sheets.ts";
 import { defaultCaciValidUntil, FFESSM_LEVELS, isValidCalendarDate, MEMBER_COMPETENCIES, TEACHING_LEVELS } from "../../packages/domain/member.ts";
@@ -80,11 +80,13 @@ const labelImages: Record<string, string> = {
   "Débutant": "Debutant.png", N1: "N1.png", PE40: "PE40.png", N2: "N2.png", PE60: "PE60.png", N3: "N3.png", "N4-GP": "N4.png", "N5-DP": "N5.png",
   E1: "E1.png", E2: "E2.png", MF1: "E3.png", MF2: "E4.png",
   RIFAP: "RIFAP.png", ANTEOR: "ANTEOR.png", Nitrox: "NxEl.png", "Nitrox confirmé": "NxCo.png",
-  "Permis BE": "PerBE.png", "Permis côtier": "PerBato.png",
+  "Permis BE": "PerBE2.png", "Permis côtier": "PerBato.png", "Permis hauturier": "PerHauturier.svg",
 };
 function MemberLabels({ member }: { member: Pick<MemberRecord, "heldLevel" | "teachingLevel" | "qualifications"> }) {
   const values = [member.teachingLevel ? null : member.heldLevel, member.teachingLevel, ...member.qualifications].filter((value): value is string => Boolean(value));
-  return <span className="member-labels">{values.map(value => labelImages[value] ? <img key={value} src={`/icones/${labelImages[value]}`} alt={value} title={value} /> : <span className="member-label-text" key={value}>{value}</span>)}</span>;
+  return <span className="member-labels">{values.map(value => labelImages[value]
+    ? <span className="member-label-button" key={value} title={value}><img src={`/icones/${labelImages[value]}`} alt={value} /></span>
+    : <span className="member-label-text" key={value}>{value}</span>)}</span>;
 }
 
 class RequestError extends Error {
@@ -109,10 +111,11 @@ async function request<T>(access: Access, options?: RequestInit, suffix = ""): P
 }
 
 async function memberRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  const activeMember = localStorage.getItem("ya-plouf.active-member");
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...options,
     credentials: "include",
-    headers: { "Content-Type": "application/json", ...options?.headers },
+    headers: { "Content-Type": "application/json", ...(activeMember ? { "X-Ya-Plouf-Member": activeMember } : {}), ...options?.headers },
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
@@ -551,8 +554,42 @@ function RegistrationPage({ token }: { token: string }) {
 
 function AppIcon() {
   const [icon, setIcon] = useState<string | null>(null);
+  const [burst, setBurst] = useState<{ id: number; icon: string | null } | null>(null);
+  const navigationTimer = useRef<number | null>(null);
   useEffect(() => { void fetch(`${apiBaseUrl}/api/settings/icon`).then(response => response.json() as Promise<{ appIconData: string | null }>).then(settings => setIcon(settings.appIconData)).catch(() => undefined); }, []);
-  return <a className="app-icon" href="/" aria-label="Accueil">{icon ? <img src={icon} alt="" /> : <span aria-hidden="true">YP</span>}</a>;
+
+  function celebrate() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (window.location.pathname !== "/") window.location.assign("/");
+      return;
+    }
+    setBurst(previous => ({ id: (previous?.id ?? 0) + 1, icon }));
+    if (navigationTimer.current !== null) window.clearTimeout(navigationTimer.current);
+    navigationTimer.current = window.setTimeout(() => {
+      setBurst(null);
+      if (window.location.pathname !== "/") window.location.assign("/");
+    }, 900);
+  }
+
+  return <>
+    <button className="app-icon" type="button" aria-label="Lancer des confettis" onClick={celebrate}>
+      {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">YP</span>}
+    </button>
+    {burst && <div className="logo-confetti" key={burst.id} aria-hidden="true">
+      {Array.from({ length: 18 }, (_, index) => {
+        const angle = (index / 17) * Math.PI / 2;
+        const distance = 5 + (index % 4) * 2;
+        const style = {
+          "--x": `${Math.cos(angle) * distance}rem`,
+          "--y": `${Math.sin(angle) * distance}rem`,
+          "--spin": `${(index % 2 ? 1 : -1) * (120 + index * 19)}deg`,
+        } as CSSProperties;
+        return <span className="logo-confetti-piece" key={index} style={style}>
+          {burst.icon ? <img src={burst.icon} alt="" /> : "YP"}
+        </span>;
+      })}
+    </div>}
+  </>;
 }
 
 function SettingsPage() {
@@ -579,37 +616,135 @@ function SettingsPage() {
   </main>;
 }
 
-function LoginPage({ onLogin }: { onLogin: () => void }) {
+type AuthMethods = { google: boolean; magicLink: boolean; bootstrap: boolean; preview?: boolean };
+type AuthMember = { id: string; firstName: string; lastName: string };
+type AuthSession = { authenticated: true; authorized: boolean; name: string; email: string; emailVerified: boolean; role: string; members: AuthMember[]; preview?: boolean };
+
+function LoginPage({ methods }: { methods: AuthMethods }) {
   const [email, setEmail] = useState("");
-  const [bootstrap, setBootstrap] = useState(false);
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [heldLevel, setHeldLevel] = useState("Débutant");
-  const [lastCaci, setLastCaci] = useState("1900-01-01");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  async function login(event: FormEvent<HTMLFormElement>) {
+  async function magicLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setPending(true); setMessage("");
-    const response = await fetch(`${apiBaseUrl}/api/auth/${bootstrap ? "bootstrap" : "login"}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bootstrap ? { firstName, lastName, email, phone: null, heldLevel, teachingLevel: null, qualifications: [], lastCaci, caciValidUntil: null, caciObservations: "", caciAttachmentData: null, caciAttachmentName: null, photoData: null } : { email }) });
-    if (response.ok) onLogin();
-    else setMessage(response.status === 401 ? "Cette adresse e-mail ne correspond à aucun adhérent actif." : response.status === 409 ? "La base contient déjà un adhérent. Utilisez la connexion normale." : "Connexion indisponible.");
-    setPending(false);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/sign-in/magic-link`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, callbackURL: window.location.origin }) });
+      setMessage(response.ok ? "Si cette adresse est autorisée, un lien de connexion vient d’être envoyé." : "L’envoi du lien de connexion est indisponible.");
+    } catch { setMessage("Impossible de joindre l’API. Réessayez."); }
+    finally { setPending(false); }
   }
-  return <main><h1>{bootstrap ? "Créer le premier adhérent" : "Connexion"}</h1><p>{bootstrap ? "Cette initialisation n’est disponible que si la base est vide." : "Utilisez l’adresse e-mail d’un adhérent actif."}</p><form onSubmit={login}>
-    {bootstrap && <><label>Prénom<input value={firstName} onChange={event => setFirstName(event.target.value)} required /></label><label>Nom<input value={lastName} onChange={event => setLastName(event.target.value)} required /></label><label>Niveau de plongée<select value={heldLevel} onChange={event => setHeldLevel(event.target.value)} required>{FFESSM_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label><label>Date du CACI<input type="date" value={lastCaci} onChange={event => setLastCaci(event.target.value)} required /></label></>}
-    <label>Adresse e-mail<input type="email" value={email} onChange={event => setEmail(event.target.value)} required autoComplete="email" /></label><button disabled={pending}>{bootstrap ? "Créer et se connecter" : "Se connecter"}</button>{message && <p role="alert">{message}</p>}</form>{!bootstrap && <button className="secondary-action" onClick={() => setBootstrap(true)}>Créer le premier adhérent</button>}{bootstrap && <button className="secondary-action" onClick={() => setBootstrap(false)}>Retour à la connexion</button>}</main>;
+  async function google() {
+    setPending(true); setMessage("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/sign-in/social`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: "google", callbackURL: window.location.origin }) });
+      const result = await response.json() as { url?: string };
+      if (!response.ok || !result.url) throw new Error();
+      window.location.assign(result.url);
+    } catch { setMessage("La connexion Google est indisponible."); setPending(false); }
+  }
+  async function previewLogin() {
+    setPending(true); setMessage("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/preview-login`, { method: "POST", credentials: "include" });
+      if (!response.ok) throw new Error();
+      window.location.reload();
+    } catch { setMessage("Connexion de preview indisponible."); setPending(false); }
+  }
+  return <main><h1>Connexion à Y’a plouf !</h1><p>Connectez-vous avec une méthode configurée pour votre installation.</p>
+    {methods.preview && <button disabled={pending} onClick={() => void previewLogin()}>Ouvrir la preview de démonstration</button>}
+    {methods.google && <button disabled={pending} onClick={() => void google()}>Continuer avec Google</button>}
+    {methods.magicLink && <form onSubmit={event => void magicLink(event)}><label>Adresse e-mail<input type="email" value={email} onChange={event => setEmail(event.target.value)} required autoComplete="email" /></label><button disabled={pending}>Recevoir un lien de connexion</button></form>}
+    {!methods.google && !methods.magicLink && <p>Aucun fournisseur de connexion n’est configuré.</p>}
+    {message && <p role="status">{message}</p>}</main>;
 }
 
 function AuthGate({ children }: { children: ReactNode }) {
-  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
-  useEffect(() => { void fetch(`${apiBaseUrl}/api/auth/session`, { credentials: "include" }).then(response => setAuthenticated(response.ok)).catch(() => setAuthenticated(false)); }, []);
-  if (authenticated === null) return <main><p>Vérification de la connexion…</p></main>;
-  if (!authenticated) return <LoginPage onLogin={() => setAuthenticated(true)} />;
-  async function logout() {
-    await fetch(`${apiBaseUrl}/api/auth/logout`, { method: "POST", credentials: "include" });
-    setAuthenticated(false);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [methods, setMethods] = useState<AuthMethods>({ google: false, magicLink: false, bootstrap: false });
+  const [loaded, setLoaded] = useState(false);
+  const [activeMember, setActiveMember] = useState(localStorage.getItem("ya-plouf.active-member") ?? "");
+  useEffect(() => {
+    void Promise.all([
+      fetch(`${apiBaseUrl}/api/session`, { credentials: "include" }).then(response => response.ok ? response.json() as Promise<AuthSession> : null),
+      fetch(`${apiBaseUrl}/api/auth/methods`).then(response => response.ok ? response.json() as Promise<AuthMethods> : { google: false, magicLink: false, bootstrap: false }),
+    ]).then(([current, configured]) => { setSession(current); setMethods(configured); }).catch(() => setSession(null)).finally(() => setLoaded(true));
+  }, []);
+  if (!loaded) return <main><p>Vérification de la connexion…</p></main>;
+  if (!session) return <LoginPage methods={methods} />;
+  if (!session.authorized) return <main><h1>Compte en attente de rattachement</h1><p>Un administrateur doit rattacher ce compte à une fiche adhérent à l’aide d’une invitation.</p><InvitationRedemption onRedeemed={() => window.location.reload()} /><AdminBootstrap session={session} available={methods.bootstrap} /><button onClick={() => void fetch(`${apiBaseUrl}/api/auth/sign-out`, { method: "POST", credentials: "include" }).then(() => window.location.reload())}>Se déconnecter</button></main>;
+  const selectedMember = session.members.find(member => member.id === activeMember) ?? session.members[0];
+  return <><AppIcon /><div className="session-toolbar">{session.members.length > 1 && <label>Profil actif<select value={selectedMember?.id ?? ""} onChange={event => { localStorage.setItem("ya-plouf.active-member", event.target.value); setActiveMember(event.target.value); }} aria-label="Profil adhérent actif">{session.members.map(member => <option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label>}<span>{selectedMember ? `${selectedMember.firstName} ${selectedMember.lastName}` : session.name}</span>{session.role === "admin" && <AdminInvitation /> }<button onClick={() => void fetch(`${apiBaseUrl}/api/auth/${session.preview ? "preview-logout" : "sign-out"}`, { method: "POST", credentials: "include" }).then(() => window.location.reload())}>Se déconnecter</button></div>{children}</>;
+}
+
+function AdminBootstrap({ session, available }: { session: AuthSession; available: boolean }) {
+  const [setupToken, setSetupToken] = useState("");
+  const [matches, setMatches] = useState<AuthMember[]>([]);
+  const [optionsChecked, setOptionsChecked] = useState(false);
+  const [memberId, setMemberId] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  if (!available || !session.emailVerified) return null;
+  async function loadOptions(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setPending(true); setMessage("");
+    try {
+      const result = await memberRequest<{ members: AuthMember[] }>("/api/auth/bootstrap-options", { method: "POST", body: JSON.stringify({ setupToken }) });
+      setMatches(result.members); setMemberId(result.members[0]?.id ?? "");
+      setOptionsChecked(true);
+      if (result.members.length === 0) setMessage("Aucune fiche active ne correspond à cette adresse. Vous pouvez créer la première fiche administrateur.");
+      else if (result.members.length > 1) setMessage("Plusieurs fiches partagent cette adresse. Choisissez explicitement la bonne fiche.");
+    } catch { setMessage("Jeton invalide, initialisation déjà effectuée ou adresse sans fiche correspondante."); }
+    finally { setPending(false); }
   }
-  return <><AppIcon /><div className="session-toolbar"><button onClick={() => void logout()}>Se déconnecter</button></div>{children}</>;
+  async function initialize(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setPending(true); setMessage("");
+    const body = matches.length > 0 ? { setupToken, memberId } : { setupToken, member: { firstName, lastName, email: session.email, phone: null, heldLevel: "Débutant", teachingLevel: null, qualifications: [], lastCaci: "1900-01-01", caciValidUntil: null, caciObservations: null, caciAttachmentData: null, caciAttachmentName: null, photoData: null } };
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/bootstrap-admin`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!response.ok) throw new Error("Initialisation indisponible ou déjà effectuée.");
+      window.location.reload();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Initialisation indisponible."); }
+    finally { setPending(false); }
+  }
+  return <details><summary>Initialiser le premier administrateur</summary>
+    {!optionsChecked && <form onSubmit={event => void loadOptions(event)}><label>Jeton d’initialisation<input type="password" value={setupToken} onChange={event => setSetupToken(event.target.value)} required autoComplete="off" /></label><button disabled={pending}>Vérifier</button></form>}
+    {optionsChecked && <form onSubmit={event => void initialize(event)}>
+      {matches.length > 0 ? <label>Fiche adhérent<select value={memberId} onChange={event => setMemberId(event.target.value)} required>{matches.map(member => <option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}</select></label> : <><label>Prénom<input value={firstName} onChange={event => setFirstName(event.target.value)} required /></label><label>Nom<input value={lastName} onChange={event => setLastName(event.target.value)} required /></label></>}
+      <button disabled={pending}>Initialiser l’administrateur</button></form>}
+    {message && <p role="status">{message}</p>}
+  </details>;
+}
+
+function InvitationRedemption({ onRedeemed }: { onRedeemed: () => void }) {
+  const [token, setToken] = useState("");
+  const [message, setMessage] = useState("");
+  async function redeem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setMessage("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/redeem-invitation`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+      if (!response.ok) throw new Error(response.status === 409 ? "Invitation expirée, déjà utilisée ou destinée à une autre adresse." : "Rattachement impossible.");
+      const result = await response.json() as { member: AuthMember };
+      localStorage.setItem("ya-plouf.active-member", result.member.id);
+      onRedeemed();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Rattachement impossible."); }
+  }
+  return <form onSubmit={event => void redeem(event)}><label>Jeton d’invitation<input value={token} onChange={event => setToken(event.target.value)} required autoComplete="off" /></label><button>Rattacher ma fiche</button>{message && <p role="alert">{message}</p>}</form>;
+}
+
+function AdminInvitation() {
+  const [members, setMembers] = useState<MemberRecord[]>([]);
+  const [memberId, setMemberId] = useState("");
+  const [invitation, setInvitation] = useState("");
+  const [message, setMessage] = useState("");
+  useEffect(() => { void memberRequest<MemberRecord[]>("/api/members?includeArchived=false").then(values => setMembers(values.filter(member => member.email))).catch(() => setMessage("Liste des adhérents indisponible.")); }, []);
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setMessage(""); setInvitation("");
+    try {
+      const result = await memberRequest<{ token: string; email: string; expiresAt: string }>("/api/admin/invitations", { method: "POST", body: JSON.stringify({ memberId }) });
+      setInvitation(result.token); setMessage(`Jeton pour ${result.email} (valable jusqu’au ${new Date(result.expiresAt).toLocaleString()}). À transmettre à l’adhérent.`);
+    } catch (error) { setMessage(error instanceof RequestError && error.status === 409 ? "Cette fiche possède déjà un compte ou une invitation active." : "Création de l’invitation impossible."); }
+  }
+  return <details><summary>Inviter un adhérent</summary><form onSubmit={event => void create(event)}><label>Fiche adhérent<select value={memberId} onChange={event => setMemberId(event.target.value)} required><option value="">Sélectionner…</option>{members.map(member => <option key={member.id} value={member.id}>{member.firstName} {member.lastName} — {member.email}</option>)}</select></label><button disabled={!memberId}>Créer une invitation</button></form>{invitation && <label>Jeton à transmettre<input readOnly value={invitation} onFocus={event => event.currentTarget.select()} /></label>}{message && <p role="status">{message}</p>}</details>;
 }
 
 function Proposal({ change, apply }: { change: SafetyView["changes"][number]; apply: (action: Action) => void }) {
@@ -833,7 +968,7 @@ function SafetyApp() {
   }
 
   return <><AppIcon /><main>
-    <header><h1>Feuille de sécurité</h1></header>
+    <header><nav className="safety-navigation"><a href="/">Adhérents</a></nav><h1>Feuille de sécurité</h1></header>
     {session ? <SheetPage access={session.access} initial={session.view} disconnect={() => setSession(null)} />
       : <form onSubmit={connect}>
         <label>Identifiant de la sortie<input name="outing" autoComplete="off" required /></label>

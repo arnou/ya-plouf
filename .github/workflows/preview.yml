@@ -24,6 +24,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run lint
       - run: npm test
       - run: npm run build
 
@@ -34,13 +35,12 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      HYPERDRIVE_ID: ${{ secrets.PREVIEW_HYPERDRIVE_ID }}
       WORKERS_SUBDOMAIN: ${{ secrets.CLOUDFLARE_WORKERS_SUBDOMAIN }}
       SAFETY_SIGNING_KEY: ${{ secrets.PREVIEW_SAFETY_SIGNING_KEY }}
       PAGES_PROJECT: ya-plouf
+      D1_NAME: ya-plouf-pr-${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -48,29 +48,35 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Provisionner le schéma PostgreSQL de la PR
-        run: npm run preview:database -- provision ${{ github.event.pull_request.number }}
-      - name: Charger les données fictives
-        run: npm run demo
-        env:
-          PREVIEW_SCHEMA: preview_pr_${{ github.event.pull_request.number }}
-      - name: Vérifier l’idempotence et l’isolation PostgreSQL
-        run: npm test
-        env:
-          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
-      - name: Générer la configuration Wrangler de la preview
-        run: |
-          sed "s/00000000000000000000000000000000/${HYPERDRIVE_ID}/" wrangler.toml.example \
-            | sed "s/ya-plouf-api-preview/ya-plouf-api-pr-${{ github.event.pull_request.number }}/" \
-            | sed "s/preview_pr_0/preview_pr_${{ github.event.pull_request.number }}/" \
-            | sed "s#https://pr-0\.ya-plouf\.pages\.dev#https://pr-${{ github.event.pull_request.number }}.ya-plouf.pages.dev#" \
-            > wrangler.preview.toml
       - name: Vérifier le sous-domaine Workers
         run: |
           if [ -z "$WORKERS_SUBDOMAIN" ]; then
-            echo "CLOUDFLARE_WORKERS_SUBDOMAIN est vide. Renseigner uniquement le sous-domaine workers.dev, sans https:// ni suffixe .workers.dev."
+            echo "CLOUDFLARE_WORKERS_SUBDOMAIN doit contenir le sous-domaine workers.dev sans protocole ni suffixe."
             exit 1
           fi
+      - name: Recréer la base D1 vide de la PR
+        run: |
+          existing=$(npx wrangler@4 d1 list --json | jq -r --arg name "$D1_NAME" 'if type == "array" then .[] else (.result // [])[] end | select(.name == $name) | .name' | head -n 1)
+          if [ -n "$existing" ]; then
+            npx wrangler@4 d1 delete "$D1_NAME" --skip-confirmation
+          fi
+          npx wrangler@4 d1 create "$D1_NAME" --location weur
+          database_id=$(npx wrangler@4 d1 list --json | jq -r --arg name "$D1_NAME" 'if type == "array" then .[] else (.result // [])[] end | select(.name == $name) | (.uuid // .database_id // .id)' | head -n 1)
+          if [ -z "$database_id" ] || [ "$database_id" = "null" ]; then
+            echo "Impossible de retrouver l’identifiant de la base D1 créée."
+            exit 1
+          fi
+          sed "s/00000000000000000000000000000000/$database_id/" wrangler.toml.example \
+            | sed "s/ya-plouf-api-preview/ya-plouf-api-pr-${{ github.event.pull_request.number }}/" \
+            | sed "s/ya-plouf-preview/$D1_NAME/" \
+            | sed "s#https://pr-0.ya-plouf.pages.dev#https://pr-${{ github.event.pull_request.number }}.ya-plouf.pages.dev#" \
+            > wrangler.preview.toml
+      - name: Appliquer les migrations D1
+        run: npx wrangler@4 d1 migrations apply DB --remote --config wrangler.preview.toml
+      - name: Activer l’authentification de démonstration isolée
+        run: |
+          npx wrangler@4 d1 execute "$D1_NAME" --remote --command "UPDATE app_user SET email = 'preview@example.test', name = 'Administrateur de preview', email_verified = 1, role = 'admin' WHERE id = '00000000-0000-0000-0000-000000000001';"
+          sed -i 's/PREVIEW_AUTH_MODE = "false"/PREVIEW_AUTH_MODE = "true"/' wrangler.preview.toml
       - name: Construire le frontend avec l’URL de l’API
         run: npm run build
         env:
@@ -83,7 +89,6 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ] && ! grep -Eqi "already exists|already been created|project exists" "$output"; then
-            echo "La création du projet Pages a échoué pour une raison autre que son existence préalable."
             exit "$status"
           fi
       - name: Déployer le frontend Pages
@@ -93,19 +98,53 @@ jobs:
           npx wrangler@4 pages deploy apps/web/dist --project-name "$PAGES_PROJECT" --branch pr-${{ github.event.pull_request.number }} 2>&1 | tee "$output"
           pages_url=$(grep -Eo 'https://[A-Za-z0-9.-]+\.pages\.dev' "$output" | tail -n 1)
           if [ -z "$pages_url" ]; then
-            echo "Impossible de récupérer l’URL du déploiement Pages dans la sortie Wrangler."
+            echo "Impossible de récupérer l’URL du déploiement Pages."
             exit 1
           fi
           echo "url=$pages_url" >> "$GITHUB_OUTPUT"
-      - name: Déployer l’API Worker avec l’origine Pages réelle
+      - name: Déployer l’API Worker
         run: |
           sed -i "s#https://pr-${{ github.event.pull_request.number }}\.ya-plouf\.pages\.dev#${{ steps.pages.outputs.url }}#" wrangler.preview.toml
           printf '%s' "$SAFETY_SIGNING_KEY" | npx wrangler@4 secret put SAFETY_SIGNING_KEY --config wrangler.preview.toml
           npx wrangler@4 deploy --config wrangler.preview.toml
-      - name: Vérifier la santé de l’API
-        run: curl --fail --retry 5 --retry-delay 3 https://ya-plouf-api-pr-${{ github.event.pull_request.number }}.${WORKERS_SUBDOMAIN}.workers.dev/api/health
-      - name: Vérifier la preview frontend
-        run: curl --fail --retry 5 --retry-delay 3 "${{ steps.pages.outputs.url }}"
+      - name: Vérifier les inscriptions sur D1 puis remettre la base à zéro
+        run: |
+          api="https://ya-plouf-api-pr-${{ github.event.pull_request.number }}.${WORKERS_SUBDOMAIN}.workers.dev"
+          reset_database() {
+            npx wrangler@4 d1 execute "$D1_NAME" --remote --command "DELETE FROM safety_mutation; DELETE FROM safety_snapshot; DELETE FROM safety_participant; DELETE FROM safety_sheet; DELETE FROM outing_registration_form; DELETE FROM outing_member_registration; DELETE FROM outing_registration; DELETE FROM commission_member; DELETE FROM commission; DELETE FROM outing; DELETE FROM member_invitation; DELETE FROM member_account; DELETE FROM auth_session; DELETE FROM auth_account; DELETE FROM auth_verification; DELETE FROM app_session; DELETE FROM member; DELETE FROM app_user WHERE id <> '00000000-0000-0000-0000-000000000001'; DELETE FROM app_setting;"
+          }
+          finish() {
+            result=$?
+            trap - EXIT
+            if ! reset_database; then
+              echo "Impossible de remettre la base D1 de preview à zéro."
+              [ "$result" -ne 0 ] || result=1
+            fi
+            exit "$result"
+          }
+          trap finish EXIT
+
+          session_status=""
+          for attempt in $(seq 1 10); do
+            session_status=$(curl --silent --show-error --output /tmp/ya-plouf-session-probe.txt --write-out '%{http_code}' "$api/api/session" || true)
+            if [ "$session_status" = "401" ]; then
+              break
+            fi
+            sleep 2
+          done
+          if [ "$session_status" != "401" ]; then
+            cat /tmp/ya-plouf-session-probe.txt || true
+            echo "L’API de preview n’est pas prête : GET /api/session devrait répondre 401, reçu $session_status."
+            exit 1
+          fi
+
+          curl --fail --silent --show-error --cookie-jar /tmp/ya-plouf-preview.cookies -X POST "$api/api/auth/preview-login" | jq -e '.authenticated == true'
+          curl --fail --retry 5 --retry-all-errors --retry-delay 2 --silent --show-error --cookie /tmp/ya-plouf-preview.cookies "$api/api/session" | jq -e '.authorized == true and .role == "admin" and .preview == true'
+          curl --fail --retry 5 --retry-all-errors --retry-delay 2 --silent --show-error --cookie /tmp/ya-plouf-preview.cookies "$api/api/members?q=Preview" | jq -e 'length == 0'
+      - name: Vérifier l’API et le frontend
+        run: |
+          curl --fail --retry 5 --retry-delay 3 "https://ya-plouf-api-pr-${{ github.event.pull_request.number }}.${WORKERS_SUBDOMAIN}.workers.dev/api/health"
+          curl --fail --retry 5 --retry-delay 3 "${{ steps.pages.outputs.url }}"
       - name: Publier les URL de recette
         uses: actions/github-script@v8
         env:
@@ -119,35 +158,25 @@ jobs:
               `API : https://ya-plouf-api-pr-${context.issue.number}.${process.env.WORKERS_SUBDOMAIN}.workers.dev`,
               `Frontend : ${process.env.PAGES_PREVIEW_URL}`,
               '',
-              'Base : schéma Supabase dédié à cette PR.',
+              'Base : D1 dédiée à cette PR, réinitialisée à chaque déploiement.',
             ].join('\n');
             const comments = await github.paginate(github.rest.issues.listComments, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
+              owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number,
             });
             const previous = comments.find(comment => comment.body?.includes('<!-- ya-plouf-cloudflare-preview -->'));
-            const params = {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body,
-            };
-            if (previous) {
-              await github.rest.issues.updateComment({ ...params, comment_id: previous.id });
-            } else {
-              await github.rest.issues.createComment(params);
-            }
+            const params = { owner: context.repo.owner, repo: context.repo.repo, issue_number: context.issue.number, body };
+            if (previous) await github.rest.issues.updateComment({ ...params, comment_id: previous.id });
+            else await github.rest.issues.createComment(params);
 
   cleanup:
     if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      HYPERDRIVE_ID: ${{ secrets.PREVIEW_HYPERDRIVE_ID }}
+      WORKERS_SUBDOMAIN: ${{ secrets.CLOUDFLARE_WORKERS_SUBDOMAIN }}
       PAGES_PROJECT: ya-plouf
+      D1_NAME: ya-plouf-pr-${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -155,16 +184,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Supprimer le schéma PostgreSQL de la PR
-        run: npm run preview:database -- cleanup ${{ github.event.pull_request.number }}
-      - name: Supprimer le Worker de la preview
+      - name: Préparer la configuration du Worker de preview
         run: |
-          sed "s/00000000000000000000000000000000/${HYPERDRIVE_ID}/" wrangler.toml.example \
+          sed "s/00000000000000000000000000000000/00000000000000000000000000000000/" wrangler.toml.example \
             | sed "s/ya-plouf-api-preview/ya-plouf-api-pr-${{ github.event.pull_request.number }}/" \
-            | sed "s/preview_pr_0/preview_pr_${{ github.event.pull_request.number }}/" \
-            | sed "s#https://pr-0\.ya-plouf\.pages\.dev#https://pr-${{ github.event.pull_request.number }}.ya-plouf.pages.dev#" \
+            | sed "s/ya-plouf-preview/$D1_NAME/" \
+            | sed "s#https://pr-0.ya-plouf.pages.dev#https://pr-${{ github.event.pull_request.number }}.ya-plouf.pages.dev#" \
             > wrangler.preview.toml
-          npx wrangler@4 delete --config wrangler.preview.toml --force
+      - name: Supprimer la base D1 de la PR si elle existe
+        run: |
+          existing=$(npx wrangler@4 d1 list --json | jq -r --arg name "$D1_NAME" 'if type == "array" then .[] else (.result // [])[] end | select(.name == $name) | .name' | head -n 1)
+          if [ -n "$existing" ]; then npx wrangler@4 d1 delete "$D1_NAME" --skip-confirmation; fi
+      - name: Supprimer le Worker de la preview
+        run: npx wrangler@4 delete --config wrangler.preview.toml --force
       - name: Supprimer le déploiement Pages de la preview
         run: |
           deployment_id=$(npx wrangler@4 pages deployment list --project-name "$PAGES_PROJECT" --json \

@@ -8,6 +8,7 @@ COPY packages ./packages
 RUN npm ci && npm run build && npm prune --omit=dev
 COPY scripts ./scripts
 COPY migrations ./migrations
+RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 EXPOSE 3000
-CMD ["sh", "-c", "npm run migrate && npm start"]
+CMD ["npm", "start"]

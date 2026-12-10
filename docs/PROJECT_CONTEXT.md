@@ -23,12 +23,12 @@ réactiver une fiche adhérent. Une fiche contient l'identité, des coordonnées
 facultatives, le niveau détenu, les qualifications complémentaires et la date
 du dernier CACI. Les adhérents archivés restent conservés.
 
-Les permissions avancées, les sorties et les inscriptions sont reportées. Une
-connexion simple par adresse e-mail protège désormais le MVP. Une feuille de sécurité existe comme prototype
-technique, mais n'est pas encore reliée à une gestion complète des sorties. Le
-hors-ligne et les finances sont reportés. La connexion sans mot de passe est
-acceptée uniquement pour le développement ou une installation locale de
-confiance.
+Les permissions fines par rôle métier, les sorties et les inscriptions sont
+encore à finaliser. Better Auth protège le MVP par des sessions et des
+rattachements explicites aux fiches adhérent. Google OAuth est configurable ;
+le lien magique attend le choix d'un fournisseur d'e-mail. Une feuille de
+sécurité existe comme prototype technique, mais n'est pas encore reliée à une
+gestion complète des sorties. Le hors-ligne et les finances sont reportés.
 
 ### Members
 Identity/contact details; currently held diving level; teaching level (E1/E2/MF1/MF2); complementary qualifications; last CACI (medical fitness certificate) date. Never confuse held qualification with target qualification in training.
@@ -68,7 +68,7 @@ One designated DP device per outing with exclusive server-side lease/reservation
 Training enrollment owns training credits. Immutable ledger of allocation/consumption/reversal; no mutable authoritative counter. One centrally configured price per completed dive, effective-date price history, no per-outing tariff and no prorating. For each dive, actual encadrant role -> free and no credit consumed; eligible student on a training dive -> consume one credit and free; otherwise charge; leisure dive paid even for trainees; cancelled/not-completed dive -> no charge/credit. Correcting role reverses prior credit consumption if applicable. Fee sheet lifecycle draft -> checked -> approved -> posted -> archived; posting atomic/idempotent; money in cents; auditable member-account movements and payments; corrections by reversals.
 
 ## Architecture target
-React/TypeScript/Vite PWA; portable Hono TypeScript API; pure domain/application packages; PostgreSQL adapter; Docker Compose local; optional Cloudflare Workers adapter; calendar/email integrations through ports and adapters. Avoid vendor coupling in domain.
+React/TypeScript/Vite PWA; portable Hono TypeScript API; pure domain/application packages; SQLite local adapter and Cloudflare D1 Worker adapter; Docker Compose local; calendar/email integrations through ports and adapters. Avoid vendor coupling in domain.
 
 ## Suggested entities
 members, qualifications, outings, registrations, dives, dive_participants, training, training_enrollments, credit_movements, unit_price_history, fee_sheets, fee_lines, member_accounts, financial_movements, payments, users, roles, permissions, audit, form/email/event templates, publication/sync state, safety_sheet, safety_sheet_participants, snapshots.
