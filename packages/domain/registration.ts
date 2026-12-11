@@ -35,4 +35,10 @@ export type Registration = {
   lastName: string;
   caciValidUntil: string | null;
   caciValidatedAt: string | null;
+  memberProfile: {
+    heldLevel: string | null;
+    teachingLevel: string | null;
+    qualifications: string[];
+    photoData: string | null;
+  };
 };

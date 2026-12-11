@@ -118,7 +118,7 @@ Référentiel des adhérents.
 | `first_name`, `last_name` | texte non nul | Prénom et nom |
 | `email`, `phone` | texte nullable | Coordonnées ; aucunicité de l’e-mail non imposée ici |
 | `held_level` | texte nullable en base | Niveau de plongée détenu, rendu obligatoire par l’application |
-| `teaching_level` | texte nullable | Niveau d’enseignement (E1, E2, MF1, MF2) |
+| `teaching_level` | texte nullable | Niveau saisi (Initiateur, MF1, MF2) ; pour Initiateur, E1/E2 est calculé selon le niveau détenu |
 | `qualifications` | tableau de texte, défaut vide | Compétences complémentaires |
 | `last_caci` | date nullable en base | Date du dernier CACI, rendue obligatoire à la saisie |
 | `caci_valid_until` | date nullable | Date de fin de validité renseignée/calculée par l’application |

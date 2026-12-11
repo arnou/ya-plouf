@@ -3,10 +3,18 @@ import { defaultRegistrationForm } from "../domain/registration.ts";
 import type { Registration, RegistrationForm } from "../domain/registration.ts";
 import type { RegistrationStore } from "../application/registrations.ts";
 
-type Row = { id: string; outingId: string; memberId: string; status: Registration["status"]; answers: string; firstName: string; lastName: string; caciValidUntil: string | null; caciValidatedAt: string | null };
+type Row = { id: string; outingId: string; memberId: string; status: Registration["status"]; answers: string; firstName: string; lastName: string; caciValidUntil: string | null; caciValidatedAt: string | null; heldLevel: string | null; teachingLevel: string | null; qualifications: string; photoData: string | null };
 const columns = `r.id, r.outing_id AS outingId, r.member_id AS memberId, r.status, r.answers,
-  m.first_name AS firstName, m.last_name AS lastName, m.caci_valid_until AS caciValidUntil, m.caci_validated_at AS caciValidatedAt`;
-function map(row: Row): Registration { return { ...row, answers: JSON.parse(row.answers) as Record<string, string> }; }
+  m.first_name AS firstName, m.last_name AS lastName, m.caci_valid_until AS caciValidUntil, m.caci_validated_at AS caciValidatedAt,
+  m.held_level AS heldLevel, m.teaching_level AS teachingLevel, m.qualifications, m.photo_data AS photoData`;
+function map(row: Row): Registration {
+  return {
+    id: row.id, outingId: row.outingId, memberId: row.memberId, status: row.status,
+    answers: JSON.parse(row.answers) as Record<string, string>, firstName: row.firstName, lastName: row.lastName,
+    caciValidUntil: row.caciValidUntil, caciValidatedAt: row.caciValidatedAt,
+    memberProfile: { heldLevel: row.heldLevel, teachingLevel: row.teachingLevel, qualifications: JSON.parse(row.qualifications) as string[], photoData: row.photoData },
+  };
+}
 
 export function sqliteRegistrationStore(database: DatabaseSync): RegistrationStore {
   return {

@@ -5,7 +5,7 @@ const DEFAULT_FILE = "../membres-2026-10.csv";
 const DEFAULT_API = "http://127.0.0.1:3000";
 const DEFAULT_PHOTOS = "../photos-extrait/photos";
 const DEFAULT_CACI = "1900-01-01";
-const TEACHING_LEVELS = ["E1", "E2", "MF1", "MF2"] as const;
+const TEACHING_LEVELS = ["MF1", "MF2"] as const;
 const COMPETENCIES = ["RIFAP", "ANTEOR", "Nitrox", "Nitrox confirmé", "Permis BE", "Permis côtier", "Permis hauturier"] as const;
 
 type CsvRow = Record<string, string>;
@@ -47,7 +47,9 @@ function qualificationData(value: string) {
               : text.includes("PA20") ? "PA20"
                 : text.includes("PE60") ? "PE60"
                 : text.includes("PE40") ? "PE40" : "Débutant";
-  const teachingLevel = text.includes("E3") ? "MF1" : TEACHING_LEVELS.find(level => new RegExp(`(^|[^A-Z0-9])${level}([^A-Z0-9]|$)`).test(text)) ?? null;
+  const teachingLevel = text.includes("E4") ? "MF2" : text.includes("E3") ? "MF1"
+    : text.includes("INITIATEUR") || /(^|[^A-Z0-9])E[12]([^A-Z0-9]|$)/.test(text) ? "Initiateur"
+      : TEACHING_LEVELS.find(level => new RegExp(`(^|[^A-Z0-9])${level}([^A-Z0-9]|$)`).test(text)) ?? null;
   const nitroxConfirmed = text.includes("NITROX CONFIRME") || /NITROX\s+C(?:\b|$)/.test(text);
   const qualifications = COMPETENCIES.filter(competency => {
     if (competency === "Nitrox") return text.includes("NITROX") && !nitroxConfirmed;

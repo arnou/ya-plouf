@@ -43,7 +43,7 @@ test("crée, archive et réactive un adhérent sans changer son identifiant", as
   const repository = store();
   const service = members(repository, () => "2030-01-01T00:00:00.000Z", () => "member-1");
   const created = await service.create({
-    firstName: " Camille ", lastName: " Exemple ", email: null, phone: null, heldLevel: "N2", teachingLevel: "E1", qualifications: [], lastCaci: "2030-06-01", caciValidUntil: null, caciObservations: null, photoData: null,
+    firstName: " Camille ", lastName: " Exemple ", email: null, phone: null, heldLevel: "N2", teachingLevel: "Initiateur", qualifications: [], lastCaci: "2030-06-01", caciValidUntil: null, caciObservations: null, photoData: null,
   });
   assert.equal(created.id, "member-1");
   assert.equal(created.caciValidUntil, "2031-05-31");
