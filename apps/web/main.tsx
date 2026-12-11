@@ -46,6 +46,8 @@ const errors: Record<string, string> = {
   no_confirmed: "La sortie doit avoir au moins un inscrit confirmé.",
   duplicate: "La feuille ou le participant existe déjà.",
   key_reused: "Cette demande a déjà été utilisée pour une autre opération.",
+  already_registered: "Cet adhérent est déjà inscrit à cette sortie.",
+  member_unavailable: "Cet adhérent n’est pas disponible pour une inscription.",
 };
 
 const alerts: Record<string, string> = {
@@ -401,7 +403,7 @@ function OutingForm({ outing, onSaved, onCancel }: { outing: Outing | null; onSa
   </form></section>;
 }
 
-function OutingPage() {
+function OutingPage({ isAdmin }: { isAdmin: boolean }) {
   const [outings, setOutings] = useState<Outing[]>([]);
   const [selected, setSelected] = useState<Outing | null>(null);
   const [creating, setCreating] = useState(false);
@@ -414,10 +416,47 @@ function OutingPage() {
     try { await memberRequest(`/api/sorties/${outing.id}`, { method: "DELETE" }); setSelected(null); await load(); } catch (error) { setMessage(error instanceof RequestError ? error.message : "Suppression indisponible."); }
   }
   return <main><header><nav><a href="/" aria-label="Adhérents"><span className="nav-icon" aria-hidden="true">👥</span><span className="nav-label">Adhérents</span></a><a href="/sorties" aria-label="Sorties"><span className="nav-icon" aria-hidden="true">🐠</span><span className="nav-label">Sorties</span></a><a href="/parametres" aria-label="Paramètres"><span className="nav-icon" aria-hidden="true">⚙️</span><span className="nav-label">Paramètres</span></a></nav><h1>Sorties</h1><p>Gestion des sorties du club</p></header>
-    <div className="member-toolbar"><button onClick={() => { setSelected(null); setCreating(true); }}>Nouvelle sortie</button></div>{message && <p role="alert">{message}</p>}
+    {isAdmin && <div className="member-toolbar"><button onClick={() => { setSelected(null); setCreating(true); }}>Nouvelle sortie</button></div>}{message && <p role="alert">{message}</p>}
     <div className="member-layout"><section><h2>Liste des sorties</h2>{outings.length === 0 ? <p>Aucune sortie.</p> : <ul className="member-list">{outings.map(outing => <li key={outing.id}><button className="member-link" onClick={() => { setSelected(outing); setCreating(false); }}><strong>{outing.startsOn} — {outing.location}</strong><span>{outing.meetingTime ? `Rendez-vous ${outing.meetingTime} · ` : ""}{outingStatuses.find(([value]) => value === outing.status)?.[1] ?? outing.status} · {outing.capacity === null ? "Inscriptions illimitées" : `${outing.capacity} place${outing.capacity > 1 ? "s" : ""}`}</span>{(outing.organizer || outing.divingDirector) && <span>{outing.organizer ? `Organisateur : ${outing.organizer}` : ""}{outing.organizer && outing.divingDirector ? " · " : ""}{outing.divingDirector ? `DP : ${outing.divingDirector}` : ""}</span>}{outing.description && <span>{outing.description}</span>}</button></li>)}</ul>}</section>
-      {(creating || selected) && <div><OutingForm outing={selected} onSaved={saved} onCancel={() => { setSelected(null); setCreating(false); }} />{selected && <><RegistrationFormEditor outing={selected} /><p><a href={`/inscriptions/${selected.registrationToken}`}>Ouvrir le formulaire d’inscription</a></p><button className="secondary-action" onClick={() => void remove(selected)}>Supprimer la sortie</button></>}</div>}
+      {isAdmin && (creating || selected) && <div><OutingForm outing={selected} onSaved={saved} onCancel={() => { setSelected(null); setCreating(false); }} />{selected && <><ManualRegistration outing={selected} /><RegistrationFormEditor outing={selected} /><p><a href={`/inscriptions/${selected.registrationToken}`}>Ouvrir le formulaire d’inscription</a></p><button className="secondary-action" onClick={() => void remove(selected)}>Supprimer la sortie</button></>}</div>}
     </div></main>;
+}
+
+function ManualRegistration({ outing }: { outing: Outing }) {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [memberId, setMemberId] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    void memberRequest<MemberRecord[]>("/api/members").then(records => setMembers(records.map(({ id, firstName, lastName }) => ({ id, firstName, lastName }))))
+      .catch(() => setMessage("La liste des adhérents est indisponible."));
+  }, []);
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    if (!memberId || pending) return;
+    setPending(true);
+    setMessage("");
+    try {
+      const registration = await memberRequest<Registration>(`/api/sorties/${outing.id}/inscriptions`, {
+        method: "POST", body: JSON.stringify({ memberId }),
+      });
+      setMessage(`${registration.firstName} ${registration.lastName} ajouté${registration.status === "waitlisted" ? " en liste d’attente" : ""}.`);
+      setMemberId("");
+    } catch (error) {
+      setMessage(error instanceof RequestError ? error.message : "L’inscription n’a pas pu être ajoutée.");
+    } finally {
+      setPending(false);
+    }
+  }
+  return <section className="member-form"><h2>Ajouter un adhérent</h2>
+    <form onSubmit={event => void add(event)}>
+      <label>Adhérent<select required value={memberId} onChange={event => setMemberId(event.target.value)}>
+        <option value="">Choisir un adhérent</option>{members.map(member => <option key={member.id} value={member.id}>{member.firstName} {member.lastName}</option>)}
+      </select></label>
+      <div className="form-actions"><button disabled={!memberId || pending}>{pending ? "Ajout…" : "Ajouter à la sortie"}</button></div>
+    </form>
+    {message && <p role="status">{message}</p>}
+  </section>;
 }
 
 const blockLabels: Record<string, string> = { blocks: "Blocs", regulator: "Détendeur club", stab: "Gilet stabilisateur", wetsuit: "Combinaison", travel: "Voyage" };
@@ -1000,7 +1039,7 @@ function App() {
   if (window.location.pathname.startsWith("/securite")) return <SafetyApp />;
   const registrationMatch = window.location.pathname.match(/^\/inscriptions\/([^/]+)/);
   return <AuthGate>{session => registrationMatch ? <RegistrationPage token={registrationMatch[1]} />
-    : window.location.pathname.startsWith("/sorties") ? <OutingPage /> : window.location.pathname.startsWith("/parametres") ? <SettingsPage isAdmin={session.role === "admin"} /> : <MemberPage />}</AuthGate>;
+    : window.location.pathname.startsWith("/sorties") ? <OutingPage isAdmin={session.role === "admin"} /> : window.location.pathname.startsWith("/parametres") ? <SettingsPage isAdmin={session.role === "admin"} /> : <MemberPage />}</AuthGate>;
 }
 
 createRoot(document.getElementById("root")!).render(<App />);

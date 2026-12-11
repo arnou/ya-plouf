@@ -275,6 +275,24 @@ export function createApi(
     return c.body(null, 204);
   });
 
+  api.post("/api/sorties/:outingId/inscriptions", bodyLimit({ maxSize: 4_096, onError: c => c.json({ error: "payload_too_large" }, 413) }), async c => {
+    if (!outingService || !registrationService || !memberService) return c.json({ error: "not_available" }, 503);
+    const outingId = uuid.safeParse(c.req.param("outingId"));
+    const body = await c.req.json().catch(() => null) as { memberId?: unknown; answers?: unknown } | null;
+    const memberId = uuid.safeParse(body?.memberId);
+    if (!outingId.success || !memberId.success) return c.json({ error: "invalid_request" }, 400);
+    await outingService.get(outingId.data);
+    const answers = body?.answers ?? {};
+    if (!answers || typeof answers !== "object" || Array.isArray(answers)
+      || Object.values(answers).some(value => typeof value !== "string")) return c.json({ error: "invalid_request" }, 400);
+    const activeMembers = await memberService.list(false);
+    if (!activeMembers.some(member => member.id === memberId.data)) return c.json({ error: "member_unavailable" }, 404);
+    if ((await registrationService.list(outingId.data)).some(registration => registration.memberId === memberId.data && registration.status !== "cancelled")) {
+      return c.json({ error: "already_registered" }, 409);
+    }
+    return c.json(await registrationService.register(outingId.data, memberId.data, answers as Record<string, string>), 201);
+  });
+
   api.get("/api/sorties/:outingId/formulaire", async c => {
     if (!registrationService) return c.json({ error: "not_available" }, 503);
     const outingId = uuid.safeParse(c.req.param("outingId"));
