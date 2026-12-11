@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties, FormEvent, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Action, SafetyView } from "../../packages/application/safety-sheets.ts";
-import { defaultCaciValidUntil, FFESSM_LEVELS, isValidCalendarDate, isValidEmailAddress, isValidPhoneNumber, MEMBER_COMPETENCIES, TEACHING_LEVELS } from "../../packages/domain/member.ts";
+import { defaultCaciValidUntil, effectiveTeachingLevel, FFESSM_LEVELS, isValidCalendarDate, isValidEmailAddress, isValidPhoneNumber, MEMBER_COMPETENCIES, TEACHING_LEVELS } from "../../packages/domain/member.ts";
 import type { Profile } from "../../packages/domain/safety-sheet.ts";
 import type { RegistrationForm, Registration } from "../../packages/domain/registration.ts";
 import type { AppSettings } from "../../packages/domain/settings.ts";
@@ -77,11 +77,14 @@ function caciState(member: Pick<MemberRecord, "caciValidUntil">): CaciState {
 const labelImages: Record<string, string> = {
   "Débutant": "Debutant.png", N1: "N1.png", PE40: "PE40.png", N2: "N2.png", PE60: "PE60.png", N3: "N3.png", "N4-GP": "N4.png", "N5-DP": "N5.png",
   E1: "E1.png", E2: "E2.png", MF1: "E3.png", MF2: "E4.png",
-  RIFAP: "RIFAP.png", ANTEOR: "ANTEOR.png", Nitrox: "NxEl.png", "Nitrox confirmé": "NxCo.png",
+  RIFAP: "RIFAP.png", ANTEOR: "ANTEOR.png", Nitrox: "NxEl.png", "Nitrox confirmé": "NxCo.png", "Moniteur Nitrox": "MonoNx.png",
   "Permis BE": "PerBE2.png", "Permis côtier": "PerBato.png", "Permis hauturier": "PerHauturier.svg",
 };
 function MemberLabels({ member }: { member: Pick<MemberRecord, "heldLevel" | "teachingLevel" | "qualifications"> }) {
-  const values = [member.teachingLevel ? null : member.heldLevel, member.teachingLevel, ...member.qualifications].filter((value): value is string => Boolean(value));
+  const isNitroxInstructor = member.teachingLevel === "MF1" || member.teachingLevel === "MF2";
+  const isInitiateur = member.teachingLevel === "Initiateur" || member.teachingLevel === "E1" || member.teachingLevel === "E2";
+  const qualifications = member.qualifications.map(value => value === "Nitrox confirmé" && isNitroxInstructor ? "Moniteur Nitrox" : value);
+  const values = [member.teachingLevel && !isInitiateur ? null : member.heldLevel, effectiveTeachingLevel(member.heldLevel, member.teachingLevel), ...qualifications].filter((value): value is string => Boolean(value));
   return <span className="member-labels">{values.map(value => labelImages[value]
     ? <span className="member-label-button" key={value} title={value}><img src={`/icones/${labelImages[value]}`} alt={value} /></span>
     : <span className="member-label-text" key={value}>{value}</span>)}</span>;
@@ -130,7 +133,8 @@ const emptyMember: MemberFormValues = {
 };
 
 function memberFormValues(member: MemberRecord | null): MemberFormValues {
-  return member ? { ...member } : emptyMember;
+  if (!member) return emptyMember;
+  return { ...member, teachingLevel: member.teachingLevel === "E1" || member.teachingLevel === "E2" ? "Initiateur" : member.teachingLevel };
 }
 
 function MemberForm({ member, onSaved, onCancel, onArchive, onValidateCaci }: { member: MemberRecord | null; onSaved: (member: MemberRecord) => void; onCancel: () => void; onArchive?: () => void; onValidateCaci?: () => void }) {
@@ -139,6 +143,8 @@ function MemberForm({ member, onSaved, onCancel, onArchive, onValidateCaci }: { 
   const [phoneError, setPhoneError] = useState("");
   const [emailError, setEmailError] = useState("");
   const [pending, setPending] = useState(false);
+  const caciAttachmentInput = useRef<HTMLInputElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => setValues(memberFormValues(member)), [member]);
 
@@ -184,8 +190,18 @@ function MemberForm({ member, onSaved, onCancel, onArchive, onValidateCaci }: { 
     if (file.size > 5 * 1024 * 1024) { setMessage("La pièce jointe CACI doit faire 5 Mo maximum."); return; }
     if (!/[.](pdf|jpe?g|png|webp|gif)$/i.test(file.name)) { setMessage("La pièce jointe CACI doit être un PDF ou une image."); return; }
     const reader = new FileReader();
-    reader.onload = () => setValues(current => ({ ...current, caciAttachmentData: String(reader.result), caciAttachmentName: file.name }));
+    reader.onload = () => setValues(current => ({ ...current, caciAttachmentData: String(reader.result), caciAttachmentName: file.name, caciValidatedAt: null, caciValidatedBy: null }));
     reader.readAsDataURL(file);
+  }
+
+  function removeCaciAttachment() {
+    setValues(current => ({ ...current, caciAttachmentData: null, caciAttachmentName: null, caciValidatedAt: null, caciValidatedBy: null }));
+    if (caciAttachmentInput.current) caciAttachmentInput.current.value = "";
+  }
+
+  function removePhoto() {
+    setValues(current => ({ ...current, photoData: null }));
+    if (photoInput.current) photoInput.current.value = "";
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -238,6 +254,7 @@ function MemberForm({ member, onSaved, onCancel, onArchive, onValidateCaci }: { 
       <label>Téléphone<input type="tel" inputMode="tel" className={phoneError ? "input-error" : undefined} aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? "phone-error" : undefined} title="Saisissez un numéro français à 10 chiffres ou un numéro international avec son indicatif." value={values.phone ?? ""} onChange={event => { const phone = event.target.value; change("phone", phone); setPhoneError(phone.trim() && !isValidPhoneNumber(phone.trim()) ? "Saisissez un numéro français à 10 chiffres ou un numéro international valide." : ""); }} maxLength={50} />{phoneError && <small id="phone-error" className="field-error" role="alert">{phoneError}</small>}</label>
       <label>Niveau de plongée<select value={values.heldLevel ?? ""} onChange={event => change("heldLevel", event.target.value)} required><option value="">Sélectionner un niveau</option>{FFESSM_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label>
       <label>Niveau d’enseignement<select value={values.teachingLevel ?? ""} onChange={event => change("teachingLevel", event.target.value)}><option value="">Aucun niveau renseigné</option>{TEACHING_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label>
+      {values.teachingLevel === "Initiateur" && <small className="teaching-level-hint">Prérogative calculée : {effectiveTeachingLevel(values.heldLevel, values.teachingLevel) ?? "Niveau 2 à 5 requis"}</small>}
       <fieldset className="competencies"><legend>Compétences complémentaires</legend>{MEMBER_COMPETENCIES.map(competency => {
         const incompatible = (competency === "RIFAP" && values.qualifications.includes("ANTEOR"))
           || (competency === "ANTEOR" && values.qualifications.includes("RIFAP"))
@@ -249,11 +266,11 @@ function MemberForm({ member, onSaved, onCancel, onArchive, onValidateCaci }: { 
       <label>Date du CACI<input type="date" value={values.lastCaci ?? ""} onChange={event => changeCaciDate(event.target.value)} required /></label>
       <label>Fin de validité du CACI<input type="date" value={values.caciValidUntil ?? ""} onChange={event => change("caciValidUntil", event.target.value)} /></label>
       <label>Observations CACI<textarea value={values.caciObservations ?? ""} onChange={event => change("caciObservations", event.target.value)} maxLength={2_000} rows={3} /></label>
-      <label>Pièce jointe CACI<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" onChange={chooseCaciAttachment} /></label>
-      {values.caciAttachmentData && <a href={values.caciAttachmentData} download={values.caciAttachmentName ?? "caci"}>Consulter la pièce jointe CACI{values.caciAttachmentName ? ` (${values.caciAttachmentName})` : ""}</a>}
-      {member?.caciValidatedAt && <p className="caci-validation">CACI validé par {member.caciValidatedBy ?? "un DP"} le {new Date(member.caciValidatedAt).toLocaleDateString("fr-FR")}</p>}
-      <label>Photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={choosePhoto} /></label>
-      {values.photoData && <img className="member-photo-preview" src={values.photoData} alt="Aperçu de la photo de l’adhérent" />}
+      <label>Pièce jointe CACI<input ref={caciAttachmentInput} type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/gif" onChange={chooseCaciAttachment} /></label>
+      {values.caciAttachmentData && <div className="file-preview-wrap caci-attachment-preview"><a href={values.caciAttachmentData} download={values.caciAttachmentName ?? "caci"}>Consulter la pièce jointe CACI{values.caciAttachmentName ? ` (${values.caciAttachmentName})` : ""}</a><button className="file-remove" type="button" aria-label="Supprimer la pièce jointe CACI" title="Supprimer la pièce jointe CACI" onClick={removeCaciAttachment}>×</button></div>}
+      {values.caciValidatedAt && <p className="caci-validation">CACI validé par {values.caciValidatedBy ?? "un DP"} le {new Date(values.caciValidatedAt).toLocaleDateString("fr-FR")}</p>}
+      <label>Photo<input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={choosePhoto} /></label>
+      {values.photoData && <div className="file-preview-wrap"><img className="member-photo-preview" src={values.photoData} alt="Aperçu de la photo de l’adhérent" /><button className="file-remove" type="button" aria-label="Supprimer la photo de l’adhérent" title="Supprimer la photo de l’adhérent" onClick={removePhoto}>×</button></div>}
       {message && <p role="alert">{message}</p>}
     </form>
   </section>;
@@ -322,7 +339,7 @@ function MemberPage() {
   }
 
   return <main>
-    <header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Adhérents</h1><p>Référentiel du club</p></header>
+    <header><nav><a href="/" aria-label="Adhérents"><span className="nav-icon" aria-hidden="true">👥</span><span className="nav-label">Adhérents</span></a><a href="/sorties" aria-label="Sorties"><span className="nav-icon" aria-hidden="true">🐠</span><span className="nav-label">Sorties</span></a><a href="/parametres" aria-label="Paramètres"><span className="nav-icon" aria-hidden="true">⚙️</span><span className="nav-label">Paramètres</span></a></nav><h1>Adhérents</h1><p>Référentiel du club</p></header>
     <div className="member-toolbar">
       <form onSubmit={event => { event.preventDefault(); void load(); }}>
         <label>Rechercher<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Nom, prénom ou e-mail" /></label>
@@ -396,7 +413,7 @@ function OutingPage() {
     if (!window.confirm(`Supprimer la sortie du ${outing.startsOn} à ${outing.location} ?`)) return;
     try { await memberRequest(`/api/sorties/${outing.id}`, { method: "DELETE" }); setSelected(null); await load(); } catch (error) { setMessage(error instanceof RequestError ? error.message : "Suppression indisponible."); }
   }
-  return <main><header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Sorties</h1><p>Gestion des sorties du club</p></header>
+  return <main><header><nav><a href="/" aria-label="Adhérents"><span className="nav-icon" aria-hidden="true">👥</span><span className="nav-label">Adhérents</span></a><a href="/sorties" aria-label="Sorties"><span className="nav-icon" aria-hidden="true">🐠</span><span className="nav-label">Sorties</span></a><a href="/parametres" aria-label="Paramètres"><span className="nav-icon" aria-hidden="true">⚙️</span><span className="nav-label">Paramètres</span></a></nav><h1>Sorties</h1><p>Gestion des sorties du club</p></header>
     <div className="member-toolbar"><button onClick={() => { setSelected(null); setCreating(true); }}>Nouvelle sortie</button></div>{message && <p role="alert">{message}</p>}
     <div className="member-layout"><section><h2>Liste des sorties</h2>{outings.length === 0 ? <p>Aucune sortie.</p> : <ul className="member-list">{outings.map(outing => <li key={outing.id}><button className="member-link" onClick={() => { setSelected(outing); setCreating(false); }}><strong>{outing.startsOn} — {outing.location}</strong><span>{outing.meetingTime ? `Rendez-vous ${outing.meetingTime} · ` : ""}{outingStatuses.find(([value]) => value === outing.status)?.[1] ?? outing.status} · {outing.capacity === null ? "Inscriptions illimitées" : `${outing.capacity} place${outing.capacity > 1 ? "s" : ""}`}</span>{(outing.organizer || outing.divingDirector) && <span>{outing.organizer ? `Organisateur : ${outing.organizer}` : ""}{outing.organizer && outing.divingDirector ? " · " : ""}{outing.divingDirector ? `DP : ${outing.divingDirector}` : ""}</span>}{outing.description && <span>{outing.description}</span>}</button></li>)}</ul>}</section>
       {(creating || selected) && <div><OutingForm outing={selected} onSaved={saved} onCancel={() => { setSelected(null); setCreating(false); }} />{selected && <><RegistrationFormEditor outing={selected} /><p><a href={`/inscriptions/${selected.registrationToken}`}>Ouvrir le formulaire d’inscription</a></p><button className="secondary-action" onClick={() => void remove(selected)}>Supprimer la sortie</button></>}</div>}
@@ -487,7 +504,7 @@ function RegistrationPage({ token }: { token: string }) {
   const warning = (registration: Registration) => registration.caciValidUntil && registration.caciValidUntil < data.outing.startsOn
     ? ["CACI périmé à la date de la sortie"]
     : !registration.caciValidatedAt ? ["CACI non validé par un DP"] : [];
-  return <main><header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a></nav><h1>{data.outing.startsOn} — {data.outing.location}</h1>{data.outing.description && <p className="outing-description">{data.outing.description}</p>}<p>{data.outing.organizer && `Organisateur : ${data.outing.organizer}`}{data.outing.divingDirector && ` · DP : ${data.outing.divingDirector}`}</p></header>
+  return <main className="registration-page"><header><nav><a href="/" aria-label="Adhérents"><span className="nav-icon" aria-hidden="true">👥</span><span className="nav-label">Adhérents</span></a><a href="/sorties" aria-label="Sorties"><span className="nav-icon" aria-hidden="true">🐠</span><span className="nav-label">Sorties</span></a></nav><h1>{data.outing.startsOn} — {data.outing.location}</h1>{data.outing.description && <p className="outing-description">{data.outing.description}</p>}<p>{data.outing.organizer && `Organisateur : ${data.outing.organizer}`}{data.outing.divingDirector && ` · DP : ${data.outing.divingDirector}`}</p></header>
     <form className="member-form" onSubmit={submit}><p>Votre identité, votre niveau et votre CACI sont récupérés depuis votre fiche adhérent. Vos choix de matériel et de voyage sont mémorisés dans ce navigateur pour vos prochaines inscriptions ; le commentaire ne l’est pas.</p>
       {data.form.blocks.includes("blocks") && <label>Bloc<select value={answers.blocks ?? ""} onChange={event => setAnswers({ ...answers, blocks: event.target.value })}><option value="">Pas de préférence</option>{data.form.options.blocks.map(value => <option key={value}>{value}</option>)}</select></label>}
       {data.form.blocks.includes("regulator") && <label>Détendeur club<select value={answers.regulator ?? ""} onChange={event => setAnswers({ ...answers, regulator: event.target.value })}><option value="">Sélectionner</option>{data.form.options.regulator.map(value => <option key={value}>{value}</option>)}</select></label>}
@@ -496,7 +513,10 @@ function RegistrationPage({ token }: { token: string }) {
       {data.form.blocks.includes("travel") && <label>Voyage<select value={answers.travel ?? ""} onChange={event => setAnswers({ ...answers, travel: event.target.value })}><option value="">Sélectionner</option>{data.form.options.travel.map(value => <option key={value}>{value}</option>)}</select></label>}
       <label>Commentaire<textarea value={answers.comment ?? ""} onChange={event => setAnswers({ ...answers, comment: event.target.value })} maxLength={2_000} rows={4} placeholder="Précision pour l’organisateur…" /></label>
       <button>Valider mon inscription</button>{message && <p role="status">{message}</p>}
-    </form><section><h2>Personnes inscrites</h2>{data.registrations.length === 0 ? <p>Aucune inscription.</p> : <div className="table-scroll"><table className="registration-table"><thead><tr><th>Personne</th><th>Statut</th><th>Bloc</th><th>Détendeur</th><th>Stab</th><th>Combinaison</th><th>Voyage</th><th>Commentaire</th><th>CACI</th></tr></thead><tbody>{data.registrations.map(registration => <tr key={registration.id}><th scope="row">{registration.firstName} {registration.lastName}</th><td>{registration.status === "confirmed" ? "Confirmé" : registration.status === "waitlisted" ? "Liste d’attente" : "Annulé"}</td><td>{registration.answers.blocks || "—"}</td><td>{registration.answers.regulator || "—"}</td><td>{registration.answers.stab || "—"}</td><td>{registration.answers.wetsuit || "—"}</td><td>{registration.answers.travel || "—"}</td><td className="registration-comment">{registration.answers.comment || "—"}</td><td>{warning(registration).map(value => <span className="registration-warning" key={value}>{value}</span>)}{warning(registration).length === 0 ? "OK" : null}</td></tr>)}</tbody></table></div>}</section>
+    </form><section><h2>Personnes inscrites</h2>{data.registrations.length === 0 ? <p>Aucune inscription.</p> : <div className="table-scroll"><table className="registration-table"><thead><tr><th>Adhérent</th><th>Statut</th><th>Bloc</th><th>Détendeur</th><th>Stab</th><th>Combinaison</th><th>Voyage</th><th>Commentaire</th><th>CACI</th></tr></thead><tbody>{data.registrations.map(registration => <tr key={registration.id}>
+      <th scope="row" className="registration-member"><div className="registration-member-heading">{registration.memberProfile.photoData ? <img className="registration-photo" src={registration.memberProfile.photoData} alt="" /> : <span className="registration-photo registration-photo-placeholder" aria-hidden="true">{registration.firstName.charAt(0)}{registration.lastName.charAt(0)}</span>}<span>{registration.firstName} {registration.lastName}</span></div><div className="registration-competencies"><MemberLabels member={registration.memberProfile} /></div></th>
+      <td>{registration.status === "confirmed" ? "Confirmé" : registration.status === "waitlisted" ? "Liste d’attente" : "Annulé"}</td><td>{registration.answers.blocks || "—"}</td><td>{registration.answers.regulator || "—"}</td><td>{registration.answers.stab || "—"}</td><td>{registration.answers.wetsuit || "—"}</td><td>{registration.answers.travel || "—"}</td><td className="registration-comment">{registration.answers.comment || "—"}</td><td>{warning(registration).map(value => <span className="registration-warning" key={value}>{value}</span>)}{warning(registration).length === 0 ? "OK" : null}</td>
+    </tr>)}</tbody></table></div>}</section>
   </main>;
 }
 
@@ -510,7 +530,7 @@ function AppIcon() {
   useEffect(() => {
     const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (!favicon) return;
-    favicon.href = icon ?? "/assets/ya-plouf-192.png";
+    favicon.href = icon ?? "/assets/app-icon-default.png";
     favicon.type = icon?.match(/^data:(image\/[^;]+)/)?.[1] ?? "image/png";
   }, [icon]);
 
@@ -527,9 +547,11 @@ function AppIcon() {
     }, 900);
   }
 
+  const displayedIcon = icon ?? "/assets/app-icon-default.png";
   return <>
     <button className="app-icon" type="button" aria-label="Lancer des confettis" onClick={celebrate}>
-      {icon ? <img src={icon} alt="" /> : <span aria-hidden="true">YP</span>}
+      <img className="app-icon-mark" src={displayedIcon} alt="" />
+      <img className="app-icon-title" src="/assets/app-title.png" alt="" />
     </button>
     {burst && <div className="logo-confetti" key={burst.id} aria-hidden="true">
       {Array.from({ length: 18 }, (_, index) => {
@@ -541,7 +563,7 @@ function AppIcon() {
           "--spin": `${(index % 2 ? 1 : -1) * (120 + index * 19)}deg`,
         } as CSSProperties;
         return <span className="logo-confetti-piece" key={index} style={style}>
-          {burst.icon ? <img src={burst.icon} alt="" /> : "YP"}
+          <img className="confetti-mark" src={burst.icon ?? "/assets/app-icon-default.png"} alt="" />
         </span>;
       })}
     </div>}
@@ -552,6 +574,7 @@ function SettingsPage({ isAdmin }: { isAdmin: boolean }) {
   const [values, setValues] = useState<AppSettings>({ appIconData: null, emailFrom: "", outingsEmail: "", wetsuitSizes: [], blockOptions: [], stabOptions: [], travelOptions: [] });
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const iconInput = useRef<HTMLInputElement>(null);
   useEffect(() => { void memberRequest<AppSettings>("/api/settings").then(settings => setValues(settings)).catch(() => setMessage("Chargement des paramètres indisponible.")); }, []);
   function chooseIcon(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -561,6 +584,11 @@ function SettingsPage({ isAdmin }: { isAdmin: boolean }) {
     reader.onload = () => setValues(current => ({ ...current, appIconData: String(reader.result) }));
     reader.readAsDataURL(file);
   }
+  function removeIcon() {
+    setValues(current => ({ ...current, appIconData: null }));
+    if (iconInput.current) iconInput.current.value = "";
+    setMessage("Logo personnalisé supprimé. Enregistrez les paramètres pour rétablir le logo par défaut.");
+  }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setPending(true); setMessage("");
     try { await memberRequest<AppSettings>("/api/settings", { method: "PATCH", body: JSON.stringify(values) }); setMessage("Paramètres enregistrés."); }
@@ -568,9 +596,23 @@ function SettingsPage({ isAdmin }: { isAdmin: boolean }) {
     finally { setPending(false); }
   }
   if (!isAdmin) return <main><h1>Accès réservé aux administrateurs</h1><p>Vous n’avez pas accès aux paramètres de l’application.</p></main>;
-  return <main><header><nav><a href="/">Adhérents</a><a href="/sorties">Sorties</a><a href="/parametres">Paramètres</a></nav><h1>Paramètres de l’application</h1><p>Configuration générale du club</p></header>
+  return <main><header><nav><a href="/" aria-label="Adhérents"><span className="nav-icon" aria-hidden="true">👥</span><span className="nav-label">Adhérents</span></a><a href="/sorties" aria-label="Sorties"><span className="nav-icon" aria-hidden="true">🐠</span><span className="nav-label">Sorties</span></a><a href="/parametres" aria-label="Paramètres"><span className="nav-icon" aria-hidden="true">⚙️</span><span className="nav-label">Paramètres</span></a></nav><h1>Paramètres de l’application</h1><p>Configuration générale du club</p></header>
     {isAdmin && <section aria-labelledby="invitation-title"><h2 id="invitation-title">Accès des adhérents</h2><AdminInvitation /></section>}
-    <form className="member-form" onSubmit={save}><label>Icône de l’application<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" onChange={chooseIcon} /></label>{values.appIconData && <img className="app-icon-preview" src={values.appIconData} alt="Aperçu de l’icône" />}<label>Adresse e-mail d’expédition<input type="email" value={values.emailFrom ?? ""} onChange={event => setValues({ ...values, emailFrom: event.target.value })} placeholder="club@example.org" /></label><label>Adresse e-mail du groupe pour les sorties<input type="email" value={values.outingsEmail ?? ""} onChange={event => setValues({ ...values, outingsEmail: event.target.value })} placeholder="sorties@example.org" /></label><label>Tailles des combinaisons du club (une par ligne)<textarea value={(values.wetsuitSizes ?? []).join("\n")} onChange={event => setValues({ ...values, wetsuitSizes: event.target.value.split("\n").map(size => size.trim()).filter(Boolean) })} rows={8} placeholder={"Homme S\nHomme L\nHomme XL\nFemme S"} /></label><label>Tailles de blocs (une par ligne)<textarea value={values.blockOptions.join("\n")} onChange={event => setValues({ ...values, blockOptions: event.target.value.split("\n").map(value => value.trim()).filter(Boolean) })} rows={4} /></label><label>Tailles de gilets stabilisateurs (une par ligne)<textarea value={values.stabOptions.join("\n")} onChange={event => setValues({ ...values, stabOptions: event.target.value.split("\n").map(value => value.trim()).filter(Boolean) })} rows={6} /></label><label>Options de voyage (une par ligne)<textarea value={values.travelOptions.join("\n")} onChange={event => setValues({ ...values, travelOptions: event.target.value.split("\n").map(value => value.trim()).filter(Boolean) })} rows={6} /></label><button disabled={pending}>Enregistrer les paramètres</button>{message && <p role="status">{message}</p>}</form>
+    <form className="member-form" onSubmit={save}>
+      <label>Icône de l’application<input ref={iconInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" onChange={chooseIcon} /></label>
+      <div className="app-icon-preview-wrap">
+        <img className="app-icon-preview" src={values.appIconData ?? "/assets/app-icon-default.png"} alt={values.appIconData ? "Aperçu de l’icône personnalisée" : "Aperçu du logo par défaut"} />
+        {values.appIconData && <button className="app-icon-remove" type="button" aria-label="Supprimer le logo personnalisé" title="Supprimer le logo personnalisé" onClick={removeIcon}>×</button>}
+      </div>
+      {!values.appIconData && <small>Logo par défaut</small>}
+      <label>Adresse e-mail d’expédition<input type="email" value={values.emailFrom ?? ""} onChange={event => setValues({ ...values, emailFrom: event.target.value })} placeholder="club@example.org" /></label>
+      <label>Adresse e-mail du groupe pour les sorties<input type="email" value={values.outingsEmail ?? ""} onChange={event => setValues({ ...values, outingsEmail: event.target.value })} placeholder="sorties@example.org" /></label>
+      <label>Tailles des combinaisons du club (une par ligne)<textarea value={(values.wetsuitSizes ?? []).join("\n")} onChange={event => setValues({ ...values, wetsuitSizes: event.target.value.split("\n").map(size => size.trim()).filter(Boolean) })} rows={8} placeholder={"Homme S\nHomme L\nHomme XL\nFemme S"} /></label>
+      <label>Tailles de blocs (une par ligne)<textarea value={values.blockOptions.join("\n")} onChange={event => setValues({ ...values, blockOptions: event.target.value.split("\n").map(value => value.trim()).filter(Boolean) })} rows={4} /></label>
+      <label>Tailles de gilets stabilisateurs (une par ligne)<textarea value={values.stabOptions.join("\n")} onChange={event => setValues({ ...values, stabOptions: event.target.value.split("\n").map(value => value.trim()).filter(Boolean) })} rows={6} /></label>
+      <label>Options de voyage (une par ligne)<textarea value={values.travelOptions.join("\n")} onChange={event => setValues({ ...values, travelOptions: event.target.value.split("\n").map(value => value.trim()).filter(Boolean) })} rows={6} /></label>
+      <button disabled={pending}>Enregistrer les paramètres</button>{message && <p role="status">{message}</p>}
+    </form>
   </main>;
 }
 
@@ -943,7 +985,7 @@ function SafetyApp() {
   }
 
   return <><AppIcon /><main>
-    <header><nav className="safety-navigation"><a href="/">Adhérents</a></nav><h1>Feuille de sécurité</h1></header>
+    <header><nav className="safety-navigation"><a href="/" aria-label="Adhérents"><span className="nav-icon" aria-hidden="true">👥</span><span className="nav-label">Adhérents</span></a></nav><h1>Feuille de sécurité</h1></header>
     {session ? <SheetPage access={session.access} initial={session.view} disconnect={() => setSession(null)} />
       : <form onSubmit={connect}>
         <label>Identifiant de la sortie<input name="outing" autoComplete="off" required /></label>

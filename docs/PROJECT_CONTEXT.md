@@ -30,7 +30,7 @@ sécurité existe comme prototype technique, mais n'est pas encore reliée à un
 gestion complète des sorties. Le hors-ligne et les finances sont reportés.
 
 ### Members
-Identity/contact details; currently held diving level; teaching level (E1/E2/MF1/MF2); complementary qualifications; last CACI (medical fitness certificate) date. Never confuse held qualification with target qualification in training.
+Identity/contact details; currently held diving level; teaching level (Initiateur/MF1/MF2); complementary qualifications; last CACI (medical fitness certificate) date. Initiateur maps to E1 with N2/N3 and E2 with N4/N5. Never confuse held qualification with target qualification in training.
 
 ### Outings and registrations
 Responsible user creates outing with location/date/time/capacity. Configurable templates produce a self-hosted member signup form, email invitation with form link, and a shared Google Calendar event through an interchangeable adapter. Registrations have confirmed/waitlisted/cancelled states; no duplicate signup. Responsible user manages registrations; DP prepares safety sheet.

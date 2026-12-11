@@ -27,7 +27,7 @@ sont facultatifs :
 - adresse électronique ;
 - téléphone ;
 - niveau de plongée détenu, obligatoire ;
-- niveau d'enseignement, parmi E1, E2, MF1 et MF2 ;
+- niveau d'enseignement, parmi Initiateur, MF1 et MF2 ;
 - qualifications complémentaires ;
 - date du dernier CACI, obligatoire ;
 - date de fin de validité du CACI, calculée par défaut à un an moins un jour ;
@@ -53,8 +53,10 @@ complémentaires proposées sont :
 - permis hauturier ;
 
 RIFAP et ANTEOR sont exclusifs. Nitrox et Nitrox confirmé sont également
-exclusifs. Un seul niveau d'enseignement parmi E1, E2, MF1 et MF2 peut être
-sélectionné.
+exclusifs. Un seul niveau d'enseignement parmi Initiateur, MF1 et MF2 peut être
+sélectionné. Pour un Initiateur, l'application calcule automatiquement E1
+avec un niveau de plongée N2 ou N3, et E2 avec N4-GP ou N5-DP. En dehors de
+ces niveaux, aucune prérogative E1/E2 n'est affichée.
 
 La date du CACI est obligatoire. La date de fin de validité est préremplie par
 défaut mais peut être corrigée. Les observations sont facultatives.

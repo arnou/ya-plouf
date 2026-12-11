@@ -5,8 +5,9 @@
 - [x] Liste contrôlée des niveaux et qualifications FFESSM proposées par
   l'application.
 - [x] Les compétences RIFAP/ANTEOR et Nitrox/Nitrox confirmé sont exclusives
-  par groupe ; le niveau d'enseignement est une valeur distincte et unique
-  parmi E1, E2, MF1 et MF2.
+  par groupe ; un seul niveau d'enseignement parmi Initiateur, MF1 et MF2 peut
+  être sélectionné. Les prérogatives E1/E2 d'un Initiateur sont déduites du
+  niveau de plongée détenu (N2/N3 → E1, N4-GP/N5-DP → E2).
 - [x] Les coordonnées du MVP sont l'adresse électronique et le téléphone.
 - [x] Les fiches archivées sont conservées et réactivables ; aucune suppression
   définitive n'est proposée dans le MVP.

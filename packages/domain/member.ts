@@ -1,7 +1,15 @@
 export type MemberStatus = "active" | "archived";
 export const FFESSM_LEVELS = ["Débutant", "N1", "PE40", "PA20", "N2", "PE60", "PA40", "N3", "N4-GP", "N5-DP"] as const;
-export const TEACHING_LEVELS = ["E1", "E2", "MF1", "MF2"] as const;
+export const TEACHING_LEVELS = ["Initiateur", "MF1", "MF2"] as const;
 export const MEMBER_COMPETENCIES = ["RIFAP", "ANTEOR", "Nitrox", "Nitrox confirmé", "Permis BE", "Permis côtier", "Permis hauturier"] as const;
+
+export function effectiveTeachingLevel(heldLevel: string | null, teachingLevel: string | null): string | null {
+  if (teachingLevel === "MF1" || teachingLevel === "MF2") return teachingLevel;
+  if (teachingLevel !== "Initiateur" && teachingLevel !== "E1" && teachingLevel !== "E2") return null;
+  if (heldLevel === "N2" || heldLevel === "N3") return "E1";
+  if (heldLevel === "N4-GP" || heldLevel === "N5-DP") return "E2";
+  return null;
+}
 
 export type Member = {
   id: string;
