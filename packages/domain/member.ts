@@ -6,7 +6,7 @@ export const MEMBER_COMPETENCIES = ["RIFAP", "ANTEOR", "Nitrox", "Nitrox confirm
 export function effectiveTeachingLevel(heldLevel: string | null, teachingLevel: string | null): string | null {
   if (teachingLevel === "MF1" || teachingLevel === "MF2") return teachingLevel;
   if (teachingLevel !== "Initiateur" && teachingLevel !== "E1" && teachingLevel !== "E2") return null;
-  if (heldLevel === "N2" || heldLevel === "N3") return "E1";
+  if (["N2", "N3", "PE60", "PA40"].includes(heldLevel ?? "")) return "E1";
   if (heldLevel === "N4-GP" || heldLevel === "N5-DP") return "E2";
   return null;
 }

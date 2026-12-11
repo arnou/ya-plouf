@@ -36,6 +36,8 @@ test("accepte PA20 et PA40 comme niveaux détenus", () => {
 
 test("calcule la prérogative d’un Initiateur selon son niveau détenu", () => {
   assert.equal(effectiveTeachingLevel("N2", "Initiateur"), "E1");
+  assert.equal(effectiveTeachingLevel("PE60", "Initiateur"), "E1");
+  assert.equal(effectiveTeachingLevel("PA40", "Initiateur"), "E1");
   assert.equal(effectiveTeachingLevel("N3", "Initiateur"), "E1");
   assert.equal(effectiveTeachingLevel("N4-GP", "Initiateur"), "E2");
   assert.equal(effectiveTeachingLevel("N5-DP", "Initiateur"), "E2");
