@@ -69,12 +69,12 @@ export function createApi(
   if (previewMode) {
     api.post("/api/auth/preview-login", c => {
       const secure = new URL(c.req.url).protocol === "https:";
-      c.header("Set-Cookie", `ya-plouf.preview_session=enabled; HttpOnly; Path=/; SameSite=None; Max-Age=28800${secure ? "; Secure" : ""}`);
+      c.header("Set-Cookie", `ya-plouf.preview_session=enabled; HttpOnly; Path=/; SameSite=${secure ? "None; Secure" : "Lax"}; Max-Age=28800`);
       return c.json({ authenticated: true });
     });
     api.post("/api/auth/preview-logout", c => {
       const secure = new URL(c.req.url).protocol === "https:";
-      c.header("Set-Cookie", `ya-plouf.preview_session=; HttpOnly; Path=/; SameSite=None; Max-Age=0${secure ? "; Secure" : ""}`);
+      c.header("Set-Cookie", `ya-plouf.preview_session=; HttpOnly; Path=/; SameSite=${secure ? "None; Secure" : "Lax"}; Max-Age=0`);
       return c.json({ authenticated: false });
     });
   }

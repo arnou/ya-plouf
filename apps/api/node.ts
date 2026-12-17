@@ -46,13 +46,18 @@ const auth = createBetterAuth({
 
 const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 const memberAccountStore = sqliteMemberAccountStore(database);
+const previewMode = process.env.PREVIEW_AUTH_MODE === "true";
+if (previewMode) {
+  database.prepare(`UPDATE app_user SET email = ?, name = ?, email_verified = 1, role = 'admin'
+    WHERE id = ?`).run("preview@example.test", "Administrateur de preview", "00000000-0000-0000-0000-000000000001");
+}
 const api = createApi(service, safetyAuth.authenticate, webOrigin, memberService, outingService, registrationService, settingsService,
-  betterAuthSession(auth, memberAccountStore), request => auth.handler(request),
-  { google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET), magicLink: false, bootstrap: Boolean(process.env.BOOTSTRAP_ADMIN_TOKEN) },
+  betterAuthSession(auth, memberAccountStore, previewMode), request => auth.handler(request),
+  { google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET), magicLink: false, bootstrap: Boolean(process.env.BOOTSTRAP_ADMIN_TOKEN), preview: previewMode },
   async input => {
     const result = await memberAccountStore.bootstrapAdmin(input);
     return result ? { userId: result.userId } : null;
-  }, process.env.BOOTSTRAP_ADMIN_TOKEN, memberAccountStore);
+  }, process.env.BOOTSTRAP_ADMIN_TOKEN, memberAccountStore, previewMode);
 
 api.get("/", serveStatic({ path: "./apps/web/dist/index.html" }));
 api.get("/sorties", serveStatic({ path: "./apps/web/dist/index.html" }));
