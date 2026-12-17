@@ -2,7 +2,7 @@
 
 ## Principes
 
-- Le domaine reste indépendant de SQLite, D1, Hono, React et de tout
+- Le domaine reste indépendant de SQLite, Hono, React et de tout
   fournisseur cloud.
 - L'API HTTP porte les cas d'usage ; elle ne contient pas de règles métier
   dispersées dans les contrôleurs.
@@ -19,8 +19,9 @@ apps/api/                       # API HTTP
 packages/domain/                # règles de l'adhérent
 packages/application/           # cas d'usage et ports
 packages/contracts/             # schémas d'entrée et de sortie
-packages/persistence-sqlite/   # adaptateur SQLite local
-packages/persistence-d1/       # adaptateur Cloudflare D1 (à implémenter)
+packages/persistence-sqlite/   # adaptateur SQLite pour l’API autonome
+packages/persistence-d1/       # adaptateur de stockage D1 facultatif
+apps/api/worker.ts              # entrée Worker facultative
 ```
 
 Le référentiel adhérents est implémenté. La feuille de
@@ -84,8 +85,10 @@ activé sur une installation réelle.
 
 ## Déploiement
 
-Podman lance une image applicative avec une base SQLite sur volume persistant ;
-Compose reste disponible comme raccourci. Le Worker Cloudflare utilise D1. La
-Better Auth permet une connexion OAuth sans mot de passe. Le lien magique
+Podman lance l’image applicative avec une base SQLite sur volume persistant ;
+Compose reste disponible. Cette installation ne dépend d’aucun fournisseur
+cloud. Une entrée Worker et un adaptateur D1 sont disponibles en option pour
+les déploiements Cloudflare. Better Auth permet une connexion OAuth sans
+mot de passe. Le lien magique
 nécessite encore un adaptateur d'envoi d'e-mail. Les secrets Better Auth et
 OAuth sont fournis par configuration, jamais stockés dans le dépôt.

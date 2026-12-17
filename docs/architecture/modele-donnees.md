@@ -1,7 +1,7 @@
 # Modèle de données existant
 
-Ce document décrit les tables métier portées par le schéma SQLite partagé avec
-D1. Les migrations historiques sont conservées ; la migration `017` supprime les
+Ce document décrit les tables métier portées par le schéma SQLite, également
+utilisable par l’adaptateur D1 facultatif. Les migrations historiques sont conservées ; la migration `017` supprime les
 anciennes tables de commissions des bases PostgreSQL. Le document reflète le schéma présent dans le dépôt, sans présenter les modèles
 fonctionnels encore futurs comme s’ils existaient déjà en base.
 

@@ -46,29 +46,50 @@ n’est nécessaire.
 
 Avec Node.js 22.19 ou supérieur, définir `SAFETY_SIGNING_KEY` et, facultativement, `DATABASE_PATH` (par défaut `./data/ya-plouf.db`). Le serveur crée et migre automatiquement la base SQLite au démarrage.
 
-Pour activer Google OAuth, définir `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+En local, le mode de démonstration active un bouton de connexion administrateur
+sans fournisseur OAuth : `PREVIEW_AUTH_MODE=true`. Il est réservé aux essais
+sur une instance privée ou éphémère. Pour l’authentification réelle, définir
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
 `BETTER_AUTH_SECRET` (au moins 32 caractères), `BETTER_AUTH_URL` et `WEB_ORIGIN`.
 L'URL de rappel Google est `<BETTER_AUTH_URL>/api/auth/callback/google`.
 La première attribution administrateur nécessite aussi
-`BOOTSTRAP_ADMIN_TOKEN`. Ne pas activer `PREVIEW_AUTH_MODE` hors des previews
-éphémères prévues par le workflow GitHub.
+`BOOTSTRAP_ADMIN_TOKEN` pour attribuer le premier rôle administrateur.
 
 ```sh
 npm ci
 npm run build
-npm start
+PREVIEW_AUTH_MODE=true SAFETY_SIGNING_KEY="$(openssl rand -hex 32)" npm start
 ```
 
-Pendant le développement, `npm run dev:web` démarre Vite avec un proxy vers l’API locale. `npm test` lance les tests unitaires et les tests SQLite en mémoire. Pour utiliser un fichier dédié, définir `DATABASE_PATH` avant `npm start`.
+L’application est ensuite disponible sur <http://localhost:3000>. En mode
+démonstration, la page de connexion propose un accès administrateur direct.
+Pour travailler avec Vite, démarrer l’API dans un terminal puis `npm run dev:web`
+dans un autre ; le frontend est disponible sur <http://localhost:5173>.
+`npm test` lance les tests unitaires et les tests SQLite en mémoire. Pour
+utiliser un fichier dédié, définir `DATABASE_PATH` avant `npm start`.
+
+## Publier et lancer l’image GHCR
+
+Le workflow vérifie les PR et construit l’image sans la déployer. Les pushes sur
+`main` et les tags `v*` publient l’image sur GitHub Container Registry :
+`ghcr.io/arnou/ya-plouf`. Pour la lancer, fournir au minimum
+`SAFETY_SIGNING_KEY`, `BETTER_AUTH_SECRET` et `BETTER_AUTH_URL`, monter un
+volume sur `/app/data`, et configurer `WEB_ORIGIN`. Google OAuth est activé avec
+`GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET`. Pour une démonstration isolée,
+utiliser `PREVIEW_AUTH_MODE=true` à la place du fournisseur OAuth.
 
 ## Architecture et documentation
 
-Le domaine TypeScript contient les règles métier. Les cas d’usage s’appuient sur des ports. Hono fournit l’entrée HTTP, SQLite le stockage local et D1 l’adaptateur Worker. React et Vite fournissent l’interface.
+Le domaine TypeScript contient les règles métier et les cas d’usage s’appuient
+sur des ports. Le déploiement autonome recommandé utilise l’API Hono avec
+SQLite. Des adaptateurs facultatifs permettent aussi d’exécuter l’API sur
+Cloudflare Workers avec D1 ; aucun compte ni service Cloudflare n’est requis.
+React et Vite fournissent l’interface.
 
 - [Cahier des charges](docs/README.md)
 - [Gestion des adhérents](docs/functional/02-gestion-adherents.md)
 - [Architecture cible](docs/architecture/README.md)
-- [Previews Cloudflare par pull request](docs/deployment/cloudflare-preview.md)
+- [Image Docker publiée sur GHCR](docs/deployment/container-image.md)
 - [Migration PostgreSQL, sauvegarde et restauration SQLite](docs/deployment/sqlite.md)
 - [Parcours de préparation de la feuille de sécurité](docs/functional/03-securite-hors-ligne.md)
 - [Décisions ouvertes](docs/DECISIONS_OUVERTES.md)
