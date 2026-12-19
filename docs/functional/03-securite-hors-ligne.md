@@ -1,11 +1,12 @@
 # Prototype de feuille de sécurité, palanquées et mode hors ligne
 
-> Le domaine, l'API et le stockage de la feuille de sécurité sont présents
-> comme prototype technique. La gestion des sorties et des inscriptions n'étant
-> pas encore implémentée, ce parcours dépend actuellement de données préparées
-> en base ou par le script de démonstration. Les exigences ci-dessous décrivent
-> la cible fonctionnelle et ne constituent pas une liste de fonctionnalités
-> toutes livrées.
+Dans le [cycle de vie cible](02-sorties-inscriptions.md#cycle-de-vie-cible),
+le DP peut préparer et modifier la feuille en **Publiée**, **En préparation**
+et **En cours**, sous réserve du verrouillage hors ligne. Les autres statuts
+imposent la lecture seule. Le passage au jour J ne crée aucune feuille.
+
+La version actuelle bloque encore les modifications en cours de sortie.
+Les sections suivantes décrivent la cible fonctionnelle.
 
 ## Initialisation
 
