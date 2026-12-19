@@ -43,7 +43,9 @@ Les horaires sont ceux du club. La sortie a lieu le 15 juillet.
 | SOR-04 | Limite au 10 | Inscription possible le 10 inclus. Passage en préparation le 11 à 00 h puis en cours le 15 à 00 h. |
 | SOR-05 | Clore manuellement avant la limite puis rouvrir dans les délais | L’inscription autonome est bloquée puis rétablie. Si la sortie est complète, la demande rejoint la liste d’attente. |
 | SOR-06 | Redémarrer le 15 après une interruption le 9 | Les sorties publiées ou en préparation passent en cours avant traitement des demandes. Brouillons et sorties annulées restent inchangés. |
-| SOR-07 | Tester séparément l’organisateur et le DP | Seul l’organisateur peut annuler en brouillon, publiée ou en préparation. Seul le DP peut annuler en cours. Aucun des deux ne peut annuler après la fin. |
+| SOR-07 | Tester séparément l’organisateur et le DP | L’organisateur et le DP désigné peuvent chacun annuler en brouillon, publiée ou en préparation. Seul le DP peut annuler en cours. Aucun des deux ne peut annuler après la fin. |
 | SOR-08 | Annuler puis atteindre le jour J | La sortie reste annulée. Les inscriptions sont conservées et tout nouvel ajout est refusé. |
 | SOR-09 | Ajouter manuellement un plongeur le jour J | L’organisateur et le DP peuvent l’ajouter en cours. Après la fin, l’ajout est refusé. |
 | SOR-10 | Passer en cours puis terminer manuellement | Aucune initialisation automatique. Le DP peut modifier la feuille non verrouillée en cours. Elle devient consultable en lecture seule une fois la sortie terminée. |
+| SOR-11 | Créer une sortie avec un compte adhérent classique | La fiche active fournit le nom en lecture seule. La sortie appartient à cet organisateur. Le serveur refuse une autre identité ou une fiche inactive. |
+| SOR-12 | Désigner un DP distinct de l’organisateur | Le DP peut aussi publier, clore, rouvrir dans les délais et annuler avant le jour J. Ses droits propres restent réservés au DP. Vérifier la portée sur une autre sortie. |
