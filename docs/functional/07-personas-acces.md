@@ -50,18 +50,21 @@ Lorsque ces conditions sont réunies, le DP peut initialiser explicitement la fe
 
 Le [suivi #56](https://github.com/arnou/ya-plouf/issues/56) et la [spécification #57](https://github.com/arnou/ya-plouf/pull/57) décrivent la cible à sept statuts. Ces droits restent à implémenter.
 
-Tout adhérent actif peut créer une sortie. Pour un adhérent classique,
-le formulaire affiche en lecture seule le nom de sa fiche active. Si le compte
-gère plusieurs fiches, il faut sélectionner le profil avant la création.
-Le serveur vérifie le rattachement et le statut actif de la fiche et refuse
-toute tentative de désigner une autre personne. Le créateur devient
-organisateur de cette sortie dès l’enregistrement.
+Tout adhérent actif peut créer une sortie. Si plusieurs fiches sont liées
+au compte, le profil actif détermine les droits à la création.
+
+- **Adhérent classique** — Le champ « Organisateur » affiche son nom en lecture seule.
+- **Adhérent N5 (N5-DP), MF1 ou MF2** — Il peut organiser sa propre sortie ou choisir un autre adhérent actif du club, même si ce dernier ne possède aucune qualification de DP.
+
+Le serveur vérifie le rattachement et la qualification du profil actif ainsi que
+le statut actif des deux personnes. Il refuse toute désignation non autorisée.
+À l’enregistrement, la personne choisie reçoit les droits d’organisateur.
+Le choix du DP reste indépendant.
 
 Sur chaque sortie, le DP désigné dispose de **tous les droits de
 l’organisateur** en plus de ses propres droits, même si les deux personnes
 sont différentes. La qualification de DP seule ne donne aucun droit sur
-les autres sorties. La possibilité de créer une sortie au nom d’un tiers
-pour les profils particuliers reste à préciser.
+les autres sorties.
 
 | Situation | Adhérent sans responsabilité sur cette sortie | Organisateur | DP désigné |
 | --- | --- | --- | --- |
