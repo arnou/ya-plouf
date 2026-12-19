@@ -6,6 +6,8 @@ inscriptions constituent la prochaine étape. Better Auth et les rattachements
 explicites par invitation protègent l'accès ; l'envoi des liens magiques et les
 permissions fines par rôle restent à compléter.
 
+Pour contribuer, consulter le [processus de développement](PROCESS_DEVELOPPEMENT.md).
+
 ## Lire dans cet ordre
 
 1. [Vision et périmètre actuel](functional/01-vision-perimetre.md)
