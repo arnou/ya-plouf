@@ -24,8 +24,65 @@ l’inscription.
 
 La première gestion des sorties est disponible : menu dédié, création,
 consultation, modification et suppression d'une sortie qui ne possède encore
-aucune inscription ni feuille de sécurité. Les inscriptions, notifications et
-la synchronisation d'agenda restent à implémenter.
+aucune inscription ni feuille de sécurité. Les inscriptions autonomes et manuelles sont disponibles. La version locale
+propose encore huit statuts et ne contrôle pas la date limite à l’inscription.
+Les règles ci-dessous décrivent le fonctionnement cible.
+
+## Cycle de vie cible
+
+La sortie possède un seul statut. La clôture des inscriptions correspond à
+**En préparation**. Lors de la migration, les sorties « Inscriptions closes »
+et « Préparation » rejoignent ce statut en conservant leurs données.
+
+| Statut | Actions et transitions | Qui peut annuler la sortie ? |
+| --- | --- | --- |
+| Brouillon | L’organisateur configure la sortie, invisible des adhérents, puis la publie. | Organisateur |
+| Publiée | Les adhérents peuvent s’inscrire et se désister. L’organisateur peut clore les inscriptions à tout moment. | Organisateur |
+| En préparation | Les inscriptions autonomes sont closes. Le DP prépare les palanquées et le matériel. L’organisateur peut rouvrir les inscriptions avant le jour J si la date limite le permet. | Organisateur |
+| En cours | Le jour J, le DP gère les présences, adapte les palanquées et saisit les paramètres réels. Il termine la sortie manuellement, y compris après minuit. | DP désigné |
+| Terminée | Contrôles de retour, matériel et facturation, puis archivage après validation administrative. | Personne |
+| Archivée | Consultation de l’historique en lecture seule. | Personne |
+| Annulée | Conservation de l’historique et des inscriptions. Aucune transition automatique. | Personne |
+
+L’interface affiche le statut et les actions autorisées pour la personne
+connectée. Le serveur vérifie les mêmes règles à chaque demande. Une personne
+à la fois organisatrice et DP cumule les droits des deux fonctions.
+
+### Inscriptions et passage au jour J
+
+Les dates suivent le fuseau horaire du club. Une inscription autonome exige
+une sortie **Publiée** et une date limite non dépassée, même via un lien
+déjà ouvert. Une sortie complète reste ouverte à la liste d’attente.
+
+- Sans date limite, les inscriptions restent ouvertes jusqu’à la fin de la veille.
+- Une date limite explicite est incluse et doit précéder la sortie. Refuser
+  le jour J et toute date ultérieure, y compris lors d’un changement de date.
+- Une clôture manuelle ou le lendemain de la date limite à 00 h fait passer
+  une sortie publiée en **En préparation**, sauf si le jour J est atteint.
+- À 00 h le jour J, une sortie **Publiée** ou **En préparation** passe
+  directement **En cours**. Cette règle est prioritaire. Au redémarrage,
+  rattraper les transitions manquées avant d’accepter une inscription.
+- L’organisateur et le DP peuvent ajouter manuellement un participant du
+  brouillon jusqu’au statut **En cours** inclus. Cette possibilité cesse
+  dès que la sortie est terminée ou annulée.
+
+Pour une sortie le 15 juillet, une limite au 10 juillet permet de s’inscrire
+tout le 10. La sortie passe en préparation le 11 à 00 h. Sans limite ou avec
+une limite au 14, elle passe directement de Publiée à En cours le 15 à 00 h
+si personne n’a clôturé les inscriptions plus tôt.
+
+### Annulation
+
+Avant le passage en cours, l’organisateur peut annuler. Dès le passage en
+cours, seul le DP désigné peut annuler, par exemple si la météo interdit
+la mise à l’eau. Les droits dépendent du statut effectif au moment de l’action.
+
+**Propositions à valider** — Demander une confirmation et un motif, conserver
+l’auteur et l’horodatage, prévenir les inscrits confirmés et en attente et
+éviter toute facturation automatique après annulation.
+
+**À trancher** — Si une plongée a déjà eu lieu, comment interrompre les
+plongées restantes tout en conservant les plongées réalisées et leurs données ?
 
 ## Création et publication
 
@@ -63,8 +120,8 @@ Les trois supports réutilisent une source de données unique et des variables d
 
 **Validé** : les inscriptions confirmées constituent la liste initiale de participants **prévisionnels**. Le DP lance explicitement « Initialiser la feuille de sécurité ». Une réimportation ultérieure affiche les différences et n'écrase jamais les corrections du DP.
 
-## États suggérés
+## États proposés pour une inscription
 
-Sortie : `brouillon → publiée → inscriptions_closes → préparation → en_cours → terminée → archivée` ; `annulée` possible sous contrôle.
-
-Inscription : `demandée → confirmée | attente → annulée` ; les transitions exactes restent à préciser.
+Le statut individuel d’une inscription est distinct du statut de la sortie.
+Le parcours proposé est « demandée → confirmée ou en attente → annulée ».
+Les transitions exactes restent à préciser.
