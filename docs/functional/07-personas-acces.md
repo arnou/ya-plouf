@@ -50,15 +50,28 @@ Lorsque ces conditions sont réunies, le DP peut initialiser explicitement la fe
 
 Le [suivi #56](https://github.com/arnou/ya-plouf/issues/56) et la [spécification #57](https://github.com/arnou/ya-plouf/pull/57) décrivent la cible à sept statuts. Ces droits restent à implémenter.
 
-| Situation | Adhérent | Organisateur | DP désigné |
+Tout adhérent actif peut créer une sortie. Pour un adhérent classique,
+le formulaire affiche en lecture seule le nom de sa fiche active. Si le compte
+gère plusieurs fiches, il faut sélectionner le profil avant la création.
+Le serveur vérifie le rattachement et le statut actif de la fiche et refuse
+toute tentative de désigner une autre personne. Le créateur devient
+organisateur de cette sortie dès l’enregistrement.
+
+Sur chaque sortie, le DP désigné dispose de **tous les droits de
+l’organisateur** en plus de ses propres droits, même si les deux personnes
+sont différentes. La qualification de DP seule ne donne aucun droit sur
+les autres sorties. La possibilité de créer une sortie au nom d’un tiers
+pour les profils particuliers reste à préciser.
+
+| Situation | Adhérent sans responsabilité sur cette sortie | Organisateur | DP désigné |
 | --- | --- | --- | --- |
-| Brouillon | Sortie masquée | Configurer, publier, ajouter un participant, annuler | Ajouter un participant |
-| Publiée | S’inscrire ou se désister dans les délais | Clore, ajouter un participant, annuler | Ajouter un participant, préparer la feuille |
-| En préparation | Inscriptions autonomes closes | Rouvrir dans les délais, ajouter un participant, annuler | Ajouter un participant, préparer la feuille |
+| Brouillon | Sortie masquée | Configurer, publier, ajouter un participant, annuler | Configurer, publier, ajouter un participant, annuler |
+| Publiée | S’inscrire ou se désister dans les délais | Clore, ajouter un participant, annuler | Clore, ajouter un participant, annuler et préparer la feuille |
+| En préparation | Inscriptions autonomes closes | Rouvrir dans les délais, ajouter un participant, annuler | Rouvrir dans les délais, ajouter un participant, annuler et préparer la feuille |
 | En cours | Inscriptions autonomes closes | Ajouter un participant | Ajouter un participant, ajuster la feuille, terminer ou annuler |
 | Terminée, Archivée ou Annulée | Aucune nouvelle inscription | Aucun ajout ni annulation | Aucun ajout ni annulation, feuille en lecture seule |
 
-Les fonctions se cumulent. Pour une sortie le 15 juillet sans clôture anticipée, Malik peut s’inscrire jusqu’à la fin du 14. À minuit, heure du club, la sortie passe directement en cours. Ana peut encore ajouter un participant. Seul Yann peut alors annuler pour cause de météo, sauf si Ana est elle-même la DP désignée.
+Malik peut donc créer sa propre sortie. S’il désigne Yann comme DP, chacun peut publier la sortie et clore les inscriptions. Pour une sortie le 15 juillet sans clôture anticipée, Malik peut s’inscrire jusqu’à la fin du 14. À minuit, heure du club, la sortie passe directement en cours. Ana peut encore ajouter un participant. Seul Yann peut alors annuler pour cause de météo, sauf si Ana est elle-même la DP désignée.
 
 Les droits détaillés de formation et de trésorerie restent à préciser dans le [cahier des charges des formations et finances](04-formations-finances.md).
 
