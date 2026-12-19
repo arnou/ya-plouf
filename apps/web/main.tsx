@@ -1,3 +1,4 @@
+import { directorOption } from "./director-option.ts";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, CSSProperties, FormEvent, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -380,7 +381,10 @@ function OutingForm({ outing, onSaved, onCancel }: { outing: Outing | null; onSa
     return () => { active = false; };
   }, []);
   const memberName = (member: MemberRecord) => `${member.firstName} ${member.lastName}`;
-  const directorCandidates = members.filter(member => member.heldLevel === "N5" || member.heldLevel === "N5-DP" || member.teachingLevel === "MF1" || member.teachingLevel === "MF2");
+  const directorCandidates = members.flatMap(member => {
+    const option = directorOption(member);
+    return option ? [{ id: member.id, ...option }] : [];
+  });
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setPending(true); setMessage("");
     try {
@@ -392,7 +396,7 @@ function OutingForm({ outing, onSaved, onCancel }: { outing: Outing | null; onSa
     <label>Lieu<input value={values.location} onChange={event => setValues({ ...values, location: event.target.value })} maxLength={200} required /></label>
     <label>Description<textarea value={values.description} onChange={event => setValues({ ...values, description: event.target.value })} maxLength={5_000} rows={6} /></label>
     <label>Organisateur<select value={values.organizer} onChange={event => setValues({ ...values, organizer: event.target.value })}><option value="">Sélectionner un adhérent</option>{values.organizer && !members.some(member => memberName(member) === values.organizer) && <option value={values.organizer}>{values.organizer} (adhérent inactif)</option>}{members.map(member => <option key={member.id} value={memberName(member)}>{memberName(member)}</option>)}</select></label>
-    <label>DP<select value={values.divingDirector} onChange={event => setValues({ ...values, divingDirector: event.target.value })}><option value="">Sélectionner un DP</option>{values.divingDirector && !directorCandidates.some(member => memberName(member) === values.divingDirector) && <option value={values.divingDirector}>{values.divingDirector} (non éligible ou inactif)</option>}{directorCandidates.map(member => <option key={member.id} value={memberName(member)}>{memberName(member)}</option>)}</select><small>Adhérents actifs de niveau N5, MF1 ou MF2.</small></label>
+    <label>DP<select value={values.divingDirector} onChange={event => setValues({ ...values, divingDirector: event.target.value })}><option value="">Sélectionner un DP</option>{values.divingDirector && !directorCandidates.some(option => option.value === values.divingDirector) && <option value={values.divingDirector}>{values.divingDirector} (non éligible ou inactif)</option>}{directorCandidates.map(option => <option key={option.id} value={option.value}>{option.label}</option>)}</select><small>Adhérents actifs de niveau N5, MF1 ou MF2.</small></label>
     <label>Date<input type="date" value={values.startsOn} onChange={event => setValues({ ...values, startsOn: event.target.value })} required /></label>
     <label>Heure de rendez-vous<input type="time" value={values.meetingTime} onChange={event => setValues({ ...values, meetingTime: event.target.value })} /></label>
     <label>Heure de plongée<input type="time" value={values.diveTime} onChange={event => setValues({ ...values, diveTime: event.target.value })} /></label>
