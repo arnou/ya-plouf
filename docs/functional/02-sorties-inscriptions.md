@@ -31,6 +31,7 @@ la synchronisation d'agenda restent à implémenter.
 
 L’organisateur et le DP sont choisis parmi les adhérents actifs. La liste des
 DP est limitée aux adhérents de niveau N5 (N5-DP), MF1 ou MF2.
+Dans le sélecteur, le nom est suivi de « P5 (Exploration) », « MF1 (Exploration & Formation) » ou « MF2 (Exploration & Formation) ». Le niveau de moniteur est prioritaire pour un N5 également MF1 ou MF2. Seul le nom complet est enregistré.
 
 **Validé** : le responsable saisit date, horaires, lieu, point de rendez-vous, capacité, responsable et consignes ; il génère à partir de modèles cohérents :
 
