@@ -34,19 +34,31 @@ La sortie possède un seul statut. La clôture des inscriptions correspond à
 **En préparation**. Lors de la migration, les sorties « Inscriptions closes »
 et « Préparation » rejoignent ce statut en conservant leurs données.
 
+Tout adhérent actif peut créer une sortie. Pour un adhérent classique,
+le formulaire affiche en lecture seule le nom de sa fiche active. Si le compte
+gère plusieurs fiches, il faut sélectionner le profil avant la création.
+Le serveur vérifie le rattachement et le statut actif de la fiche et refuse
+toute tentative de désigner une autre personne. Le créateur devient
+organisateur de cette sortie dès l’enregistrement.
+
+Sur chaque sortie, le DP désigné dispose de **tous les droits de
+l’organisateur** en plus de ses propres droits, même si les deux personnes
+sont différentes. La qualification de DP seule ne donne aucun droit sur
+les autres sorties. La possibilité de créer une sortie au nom d’un tiers
+pour les profils particuliers reste à préciser.
+
 | Statut | Actions et transitions | Qui peut annuler la sortie ? |
 | --- | --- | --- |
-| Brouillon | L’organisateur configure la sortie, invisible des adhérents, puis la publie. | Organisateur |
-| Publiée | Les adhérents peuvent s’inscrire et se désister. L’organisateur peut clore les inscriptions à tout moment. | Organisateur |
-| En préparation | Les inscriptions autonomes sont closes. Le DP prépare les palanquées et le matériel. L’organisateur peut rouvrir les inscriptions avant le jour J si la date limite le permet. | Organisateur |
+| Brouillon | L’organisateur configure la sortie, invisible des adhérents, puis la publie. | Organisateur ou DP désigné |
+| Publiée | Les adhérents peuvent s’inscrire et se désister. L’organisateur peut clore les inscriptions à tout moment. | Organisateur ou DP désigné |
+| En préparation | Les inscriptions autonomes sont closes. Le DP prépare les palanquées et le matériel. L’organisateur peut rouvrir les inscriptions avant le jour J si la date limite le permet. | Organisateur ou DP désigné |
 | En cours | Le jour J, le DP gère les présences, adapte les palanquées et saisit les paramètres réels. Il termine la sortie manuellement, y compris après minuit. | DP désigné |
 | Terminée | Contrôles de retour, matériel et facturation, puis archivage après validation administrative. | Personne |
 | Archivée | Consultation de l’historique en lecture seule. | Personne |
 | Annulée | Conservation de l’historique et des inscriptions. Aucune transition automatique. | Personne |
 
 L’interface affiche le statut et les actions autorisées pour la personne
-connectée. Le serveur vérifie les mêmes règles à chaque demande. Une personne
-à la fois organisatrice et DP cumule les droits des deux fonctions.
+connectée. Le serveur vérifie les mêmes règles à chaque demande. Le serveur applique les droits à la sortie concernée.
 
 ### Inscriptions et passage au jour J
 
@@ -73,7 +85,7 @@ si personne n’a clôturé les inscriptions plus tôt.
 
 ### Annulation
 
-Avant le passage en cours, l’organisateur peut annuler. Dès le passage en
+Avant le passage en cours, l’organisateur ou le DP désigné peut annuler. Dès le passage en
 cours, seul le DP désigné peut annuler, par exemple si la météo interdit
 la mise à l’eau. Les droits dépendent du statut effectif au moment de l’action.
 
@@ -86,7 +98,7 @@ plongées restantes tout en conservant les plongées réalisées et leurs donné
 
 ## Création et publication
 
-L’organisateur et le DP sont choisis parmi les adhérents actifs. La liste des
+L’organisateur et le DP doivent être des adhérents actifs. La liste des
 DP est limitée aux adhérents de niveau N5 (N5-DP), MF1 ou MF2.
 
 **Validé** : le responsable saisit date, horaires, lieu, point de rendez-vous, capacité, responsable et consignes ; il génère à partir de modèles cohérents :
