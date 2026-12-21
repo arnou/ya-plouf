@@ -29,3 +29,24 @@
 
 Les scénarios de sorties, de feuille de sécurité, de travail hors ligne, de
 finances et d'authentification ne sont pas des critères du MVP.
+
+## Sorties — scénarios cibles hors MVP adhérents
+
+Ces scénarios vérifient le [cycle de vie des sorties](02-sorties-inscriptions.md#cycle-de-vie-cible).
+Les horaires sont ceux du club. La sortie a lieu le 15 juillet.
+
+| Référence | Situation | Résultat attendu |
+| --- | --- | --- |
+| SOR-01 | Migrer les anciens statuts Inscriptions closes et Préparation | Sept statuts disponibles. Les deux anciens deviennent En préparation sans perte de données. |
+| SOR-02 | Fixer la limite au 15 ou au 16 | Le formulaire et l’API refusent la date. Le 14 est accepté. |
+| SOR-03 | Sortie publiée, limite absente ou fixée au 14 | Inscription autonome possible le 14 à 23 h 59. Le 15 à 00 h, passage direct en cours et refus de l’inscription, même via un ancien lien. |
+| SOR-04 | Limite au 10 | Inscription possible le 10 inclus. Passage en préparation le 11 à 00 h puis en cours le 15 à 00 h. |
+| SOR-05 | Clore manuellement avant la limite puis rouvrir dans les délais | L’inscription autonome est bloquée puis rétablie. Si la sortie est complète, la demande rejoint la liste d’attente. |
+| SOR-06 | Redémarrer le 15 après une interruption le 9 | Les sorties publiées ou en préparation passent en cours avant traitement des demandes. Brouillons et sorties annulées restent inchangés. |
+| SOR-07 | Tester séparément l’organisateur et le DP | L’organisateur et le DP désigné peuvent chacun annuler en brouillon, publiée ou en préparation. Seul le DP peut annuler en cours. Aucun des deux ne peut annuler après la fin. |
+| SOR-08 | Annuler puis atteindre le jour J | La sortie reste annulée. Les inscriptions sont conservées et tout nouvel ajout est refusé. |
+| SOR-09 | Ajouter manuellement un plongeur le jour J | L’organisateur et le DP peuvent l’ajouter en cours. Après la fin, l’ajout est refusé. |
+| SOR-10 | Passer en cours puis terminer manuellement | Aucune initialisation automatique. Le DP peut modifier la feuille non verrouillée en cours. Elle devient consultable en lecture seule une fois la sortie terminée. |
+| SOR-11 | Créer une sortie avec un compte adhérent classique | La fiche active fournit le nom en lecture seule. La sortie appartient à cet organisateur. Le serveur refuse une autre identité ou une fiche inactive. |
+| SOR-12 | Désigner un DP distinct de l’organisateur | Le DP peut aussi publier, clore, rouvrir dans les délais et annuler avant le jour J. Ses droits propres restent réservés au DP. Vérifier la portée sur une autre sortie. |
+| SOR-13 | Créer une sortie avec chacun des profils N5, MF1 et MF2 | Le créateur peut se choisir ou désigner un autre adhérent actif, même sans qualification de DP. Le serveur refuse une fiche inactive. Vérifier que la personne choisie reçoit les droits d’organisateur et que le créateur ne devient pas automatiquement DP. |
