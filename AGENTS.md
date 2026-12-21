@@ -429,6 +429,16 @@ by its number, automatically follow this workflow.
 Ask questions only when necessary to resolve
 important ambiguity or contradictory requirements.
 
+Follow [the contribution process](docs/PROCESS_DEVELOPPEMENT.md).
+Check parent and child issues, dependencies and linked decisions.
+Map each requirement and review comment to a verifiable criterion,
+a documented decision or an explicit follow-up. Preserve existing IDs.
+
+For unresolved questions, give options, a recommendation and the impact
+of waiting. Pause only the affected work. Record the decision source,
+scope and date in the branch. Never treat a proposal as approval.
+Do not change existing issues or labels without authorization.
+
 ### Step 2 — Create a branch
 
 Start from the latest available main.
@@ -473,6 +483,10 @@ Fix failures introduced by the implementation.
 
 Report pre-existing failures separately.
 
+Re-read the issue and comments before review. Use the PR template to
+map each criterion to evidence and a reproducible acceptance check.
+Explain skipped checks. Keep unresolved requirements visible.
+
 ### Step 5 — Commit and push
 
 Codex is authorized to:
@@ -506,8 +520,10 @@ The PR must contain:
 
 - A clear title
 - A summary of the implementation
-- A reference to the issue
-- The exact text "Closes #<issue-number>"
+- For each linked issue, use "Closes #<issue-number>" only when the
+  PR fully resolves it. Use "Refs #<issue-number>" for partial work,
+  specifications ahead of implementation and ongoing parent issues.
+  If there is no issue, describe the request without inventing a number.
 - The tests executed and their results
 - Any remaining limitations
 - Screenshots when relevant to UI changes
@@ -526,7 +542,7 @@ At the end, provide:
 - Pull request URL
 - Summary of changes
 - Tests executed
-- Any points requiring review
+- Acceptance steps, unresolved decisions and linked follow-ups
 
 Do not merge the pull request.
 

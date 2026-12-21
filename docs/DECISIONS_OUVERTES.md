@@ -12,18 +12,27 @@
 - [x] Les fiches archivées sont conservées et réactivables ; aucune suppression
   définitive n'est proposée dans le MVP.
 
-## À préciser dans le MVP
+## Registre des arbitrages
 
-- [ ] Format d'affichage et validation détaillée de l'adresse électronique.
+Conserver chaque identifiant, y compris après décision. Lors de l’analyse
+d’un ticket, préciser la question, le critère concerné et qui peut trancher.
+Un blocage concerne uniquement le travail qui dépend de la réponse.
 
-## Après le MVP
+| ID | Périmètre | Sujet | État | Bloquant pour | Responsable et suivi |
+| --- | --- | --- | --- | --- | --- |
+| ARB-001 | MVP | Format d'affichage et validation détaillée de l'adresse électronique. | À qualifier | À évaluer | À préciser |
+| ARB-002 | Après le MVP | Permissions fines par rôle (organisateur, DP, formation, trésorerie). | À qualifier | À évaluer | À préciser |
+| ARB-003 | Après le MVP | Règles de validité du CACI selon le contexte applicable. | À qualifier | À évaluer | À préciser |
+| ARB-004 | Après le MVP | Sorties, inscriptions et intégration de la feuille de sécurité prototype. | À qualifier | À évaluer | À préciser |
+| ARB-005 | Après le MVP | Mode hors ligne réservé au DP. | À qualifier | À évaluer | À préciser |
+| ARB-006 | Après le MVP | Formations, crédits et finances. | À qualifier | À évaluer | À préciser |
+| ARB-007 | Après le MVP | Courriels et agenda partagé. | À qualifier | À évaluer | À préciser |
 
-- [ ] Permissions fines par rôle (organisateur, DP, formation, trésorerie).
-- [ ] Règles de validité du CACI selon le contexte applicable.
-- [ ] Sorties, inscriptions et intégration de la feuille de sécurité prototype.
-- [ ] Mode hors ligne réservé au DP.
-- [ ] Formations, crédits et finances.
-- [ ] Courriels et agenda partagé.
+Pour une question précise, ajouter une ligne avec le prochain numéro libre.
+Passer de **À qualifier** à **Ouvert** après analyse. Pour **Tranché**, lier
+la [fiche de décision](decisions/MODELE.md) complétée ou la réponse datée.
+Pour **Reporté**, indiquer le motif, le responsable et le ticket de reprise
+ou une échéance de réexamen. Voir le [processus](PROCESS_DEVELOPPEMENT.md).
 
 ## Décisions prises pour repartir simplement
 
