@@ -1,10 +1,9 @@
 # Documentation du projet
 
-La documentation décrit le MVP livré : la gestion des adhérents. Une première
-gestion des sorties est également disponible ; les
-inscriptions constituent la prochaine étape. Better Auth et les rattachements
-explicites par invitation protègent l'accès ; l'envoi des liens magiques et les
-permissions fines par rôle restent à compléter.
+[Qui peut faire quoi dans Y’a plouf ?](functional/07-personas-acces.md)
+
+La gestion des adhérents, des sorties et des inscriptions est disponible.
+Les permissions propres à chaque fonction du club restent à compléter.
 
 Pour contribuer, consulter le [processus de développement](PROCESS_DEVELOPPEMENT.md).
 

@@ -87,6 +87,7 @@ Cloudflare Workers avec D1 ; aucun compte ni service Cloudflare n’est requis.
 React et Vite fournissent l’interface.
 
 - [Cahier des charges](docs/README.md)
+- [Personas et droits d’accès](docs/functional/07-personas-acces.md)
 - [Gestion des adhérents](docs/functional/02-gestion-adherents.md)
 - [Architecture cible](docs/architecture/README.md)
 - [Image Docker publiée sur GHCR](docs/deployment/container-image.md)
