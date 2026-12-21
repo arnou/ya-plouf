@@ -41,12 +41,9 @@ Si une modification du ticket attend une autorisation, consigner le changement d
 ## 4. Développer et suivre les critères
 
 Suivre [AGENTS.md](../AGENTS.md) pour la branche dédiée et les commits.
-Relier chaque critère à la modification, au test et à la recette dans la PR.
-Exemple fictif pour un compte adhérent classique, avec deux fiches de test.
-
-| Critère | Modification prévue | Vérification automatisée | Recette et état |
-| --- | --- | --- | --- |
-| C1 · Organisateur imposé | Formulaire et contrôle serveur | Refus d’une autre identité | Créer une sortie et vérifier le nom en lecture seule. À tester. |
+Dans la PR, expliquer comment chaque critère est couvert par les changements,
+les vérifications et la recette. La présentation est libre, tant que les liens
+entre ces éléments et les critères restent clairs.
 
 ## 5. Vérifier avant la revue
 
