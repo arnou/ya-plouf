@@ -9,7 +9,7 @@
   "type": "module",
   "license": "AGPL-3.0-only",
   "engines": {
-    "node": ">=22.19"
+    "node": ">=26.15.1"
   },
   "workspaces": [
     "apps/*",
@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
-    "@types/node": "^22.19.0",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.15.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
