@@ -8,7 +8,9 @@
     "before 6:00 on monday"
   ],
   "rangeStrategy": "bump",
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "prConcurrentLimit": 10,
   "branchConcurrentLimit": 5,
   "labels": [
