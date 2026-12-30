@@ -16,6 +16,11 @@
     "packages/*"
   ],
   "scripts": {
+    "recette:init": "node --experimental-strip-types scripts/recette.ts init",
+    "recette:google": "node --experimental-strip-types scripts/recette.ts google",
+    "recette:build": "node --experimental-strip-types scripts/recette.ts build",
+    "recette:start": "node --experimental-strip-types scripts/recette.ts start",
+    "recette:check": "node --experimental-strip-types scripts/recette.ts check",
     "lint": "biome lint apps packages scripts tests",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
