@@ -1,52 +1,55 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-import pg from "pg";
 import { createApi } from "../apps/api/http.ts";
 import { safetySheets } from "../packages/application/safety-sheets.ts";
 import type { Action, SafetyView } from "../packages/application/safety-sheets.ts";
-import { postgresSafetyStore } from "../packages/persistence-postgres/safety-store.ts";
+import { sqliteSafetyStore } from "../packages/persistence-sqlite/safety-store.ts";
+import { migrateSqliteDatabase, openSqliteDatabase } from "../packages/persistence-sqlite/database.ts";
 
-test("parcours #13 via HTTP et PostgreSQL", { skip: !process.env.TEST_DATABASE_URL }, async t => {
-  const db = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
-  const schema = `safety_${randomUUID().replaceAll("-", "")}`;
-  await db.query(`CREATE SCHEMA ${schema}`);
-  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, options: `-c search_path=${schema}` });
-  t.after(async () => {
-    await pool.end();
-    await db.query(`DROP SCHEMA ${schema} CASCADE`);
-    await db.end();
-  });
-  for (const migration of ["001_safety_sheet.sql", "002_members.sql", "006_teaching_level.sql", "007_caci_details.sql", "008_caci_validation.sql"]) {
-    await pool.query(await readFile(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
-  }
+test("parcours #13 via HTTP et SQLite", async t => {
+  const database = openSqliteDatabase(":memory:");
+  t.after(() => database.close());
+  await migrateSqliteDatabase(database, new URL("../migrations/sqlite/", import.meta.url));
 
   const [director, other, outing, emptyOuting, draftOuting, member, waitlisted, cancelled, late, manual, registration, lateRegistration]
     = Array.from({ length: 12 }, randomUUID);
   const directorToken = "d".repeat(43);
   const otherToken = "o".repeat(43);
-  await pool.query("INSERT INTO app_user VALUES ($1), ($2)", [director, other]);
-  await pool.query(`INSERT INTO outing VALUES
-    ($1, $4, 'published', '2030-06-01'),
-    ($2, $4, 'published', '2030-06-01'),
-    ($3, $4, 'draft', '2030-06-01')`, [outing, emptyOuting, draftOuting, director]);
-  await pool.query(`INSERT INTO member (id, first_name, last_name, held_level) VALUES
-    ($1, 'Camille', 'Exemple', 'N2'), ($2, 'Attente', 'Exemple', 'N1'),
-    ($3, 'Annulé', 'Exemple', 'N3'), ($4, 'Tardif', 'Exemple', 'N2'), ($5, 'Manuel', 'Exemple', 'N1')`,
-  [member, waitlisted, cancelled, late, manual]);
-  await pool.query(`INSERT INTO outing_registration VALUES
-    ($1, $2, $3, 'confirmed'), ($4, $2, $5, 'waitlisted'), ($6, $2, $7, 'cancelled'),
-    ($8, $9, $3, 'confirmed')`,
-  [registration, outing, member, randomUUID(), waitlisted, randomUUID(), cancelled, randomUUID(), draftOuting]);
+  database.prepare("INSERT INTO app_user (id) VALUES (?), (?)").run(director, other);
+  const addOuting = database.prepare(`INSERT INTO outing
+    (id, director_id, status, starts_on, registration_token) VALUES (?, ?, ?, '2030-06-01', ?)`);
+  addOuting.run(outing, director, "published", randomUUID());
+  addOuting.run(emptyOuting, director, "published", randomUUID());
+  addOuting.run(draftOuting, director, "draft", randomUUID());
+  const addMember = database.prepare("INSERT INTO member (id, first_name, last_name, held_level) VALUES (?, ?, 'Exemple', ?)");
+  for (const [id, firstName, level] of [[member, "Camille", "N2"], [waitlisted, "Attente", "N1"],
+    [cancelled, "Annulé", "N3"], [late, "Tardif", "N2"], [manual, "Manuel", "N1"]]) {
+    addMember.run(id, firstName, level);
+  }
+  const addRegistration = database.prepare("INSERT INTO outing_registration (id, outing_id, member_id, status) VALUES (?, ?, ?, ?)");
+  addRegistration.run(registration, outing, member, "confirmed");
+  addRegistration.run(randomUUID(), outing, waitlisted, "waitlisted");
+  addRegistration.run(randomUUID(), outing, cancelled, "cancelled");
+  addRegistration.run(randomUUID(), draftOuting, member, "confirmed");
 
   const service = safetySheets({
-    store: postgresSafetyStore(pool),
+    store: sqliteSafetyStore(database),
     now: () => "2030-05-01T10:30:10.000Z",
     id: randomUUID,
     digest: async data => createHash("sha256").update(JSON.stringify(data)).digest("hex"),
   });
-  const api = createApi(service, async token => token === directorToken ? director : token === otherToken ? other : null);
+  const actor = (token: string) => token === directorToken ? director : token === otherToken ? other : null;
+  const requestActor = (request: Request) => actor(request.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "");
+  const api = createApi(service, async token => actor(token), undefined, undefined, undefined, undefined, undefined, {
+    async authenticate(request) { return requestActor(request); },
+    async session(request) {
+      const userId = requestActor(request);
+      return userId ? { authenticated: true as const, authorized: true, userId, name: "Compte de test",
+        email: "test@example.test", emailVerified: true, role: "admin", members: [] } : null;
+    },
+    async identity() { return null; },
+  });
   const path = (id: string) => `/api/sorties/${id}/feuille-securite`;
   const get = (id = outing, token = directorToken) => api.request(path(id), { headers: { Authorization: `Bearer ${token}` } });
   async function view(id = outing) {
@@ -107,10 +110,10 @@ test("parcours #13 via HTTP et PostgreSQL", { skip: !process.env.TEST_DATABASE_U
   assert.deepEqual(await search.json(), [{ id: manual, firstName: "Manuel", lastName: "Exemple" }]);
   assert.equal((await apply({ kind: "add_member", memberId: manual })).status, 200);
 
-  await pool.query("UPDATE safety_participant SET present = true WHERE id = $1", [participant.id]);
-  await pool.query("UPDATE member SET held_level = 'N3', last_caci = '2030-04-01' WHERE id = $1", [member]);
-  await pool.query("INSERT INTO outing_registration VALUES ($1, $2, $3, 'confirmed'), ($4, $2, $5, 'confirmed')",
-    [lateRegistration, outing, late, randomUUID(), manual]);
+  database.prepare("UPDATE safety_participant SET present = 1 WHERE id = ?").run(participant.id);
+  database.prepare("UPDATE member SET held_level = 'N3', last_caci = '2030-04-01' WHERE id = ?").run(member);
+  addRegistration.run(lateRegistration, outing, late, "confirmed");
+  addRegistration.run(randomUUID(), outing, manual, "confirmed");
   const changed = await view();
   assert.deepEqual(changed.changes.map(change => change.kind).sort(), ["add", "link", "refresh", "refresh"]);
   assert.equal((await send(initialized.token, { kind: "import", registrationId: lateRegistration })).status, 409);
@@ -121,17 +124,45 @@ test("parcours #13 via HTTP et PostgreSQL", { skip: !process.env.TEST_DATABASE_U
   assert.equal(updated.present, true);
   assert.equal((await apply({ kind: "import", registrationId: lateRegistration })).status, 200);
 
-  await pool.query("UPDATE outing_registration SET status = 'cancelled' WHERE id = $1", [registration]);
+  database.prepare("UPDATE outing_registration SET status = 'cancelled' WHERE id = ?").run(registration);
   assert.equal((await view()).changes.some(change => change.kind === "cancelled"), true);
   assert.equal((await apply({ kind: "remove", participantId: participant.id })).status, 200);
-  await pool.query("UPDATE outing_registration SET status = 'confirmed' WHERE id = $1", [registration]);
+  database.prepare("UPDATE outing_registration SET status = 'confirmed' WHERE id = ?").run(registration);
   assert.equal((await view()).changes.some(change => change.candidate.id === registration), false);
-  await pool.query("UPDATE outing SET reserved_device_id = $1 WHERE id = $2", [randomUUID(), outing]);
+  database.prepare("UPDATE outing SET reserved_device_id = ? WHERE id = ?").run(randomUUID(), outing);
   assert.equal((await apply({ kind: "restore", participantId: participant.id })).status, 423);
 
-  const audit = await pool.query("SELECT action, field FROM safety_mutation ORDER BY revision");
-  assert.deepEqual(audit.rows.map(row => row.action), ["initialize", "add_guest", "add_member", "refresh", "import", "remove"]);
-  assert.equal(audit.rows[3].field, "heldLevel");
-  const history = await pool.query("SELECT contents FROM safety_snapshot WHERE participant_id = $1 ORDER BY number", [participant.id]);
-  assert.deepEqual(history.rows.map(row => row.contents.profile.heldLevel), ["N2", "N3"]);
+  const audit = database.prepare("SELECT action, field FROM safety_mutation ORDER BY revision").all();
+  assert.deepEqual(audit.map(row => row.action), ["initialize", "add_guest", "add_member", "refresh", "import", "remove"]);
+  assert.equal(audit[3].field, "heldLevel");
+  const history = database.prepare("SELECT contents FROM safety_snapshot WHERE participant_id = ? ORDER BY number").all(participant.id);
+  assert.deepEqual(history.map(row => JSON.parse(row.contents as string).profile.heldLevel), ["N2", "N3"]);
+});
+
+test("un échec SQLite annule ses écritures et libère la connexion pour la transaction suivante", async t => {
+  const database = openSqliteDatabase(":memory:");
+  t.after(() => database.close());
+  await migrateSqliteDatabase(database, new URL("../migrations/sqlite/", import.meta.url));
+  const outing = randomUUID();
+  database.prepare(`INSERT INTO outing (id, director_id, status, starts_on, registration_token)
+    VALUES (?, '00000000-0000-0000-0000-000000000001', 'published', '2030-06-01', ?)`)
+    .run(outing, randomUUID());
+  let markEntered = () => {};
+  let resume = () => {};
+  const entered = new Promise<void>(resolve => { markEntered = resolve; });
+  const resumed = new Promise<void>(resolve => { resume = resolve; });
+  const first = sqliteSafetyStore(database).transact(outing, async () => {
+    database.prepare("INSERT INTO member (id, first_name, last_name) VALUES ('rolled-back', 'Camille', 'Exemple')").run();
+    markEntered();
+    await resumed;
+    throw new Error("Échec de test attendu");
+  });
+  await entered;
+  const second = sqliteSafetyStore(database).transact(outing, async () => {
+    assert.equal(database.prepare("SELECT id FROM member WHERE id = 'rolled-back'").get(), undefined);
+    return "connexion disponible";
+  });
+  const results = Promise.all([assert.rejects(first, /Échec de test attendu/), second]);
+  resume();
+  assert.equal((await results)[1], "connexion disponible");
 });
