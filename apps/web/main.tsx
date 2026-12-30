@@ -392,7 +392,7 @@ function OutingForm({ outing, onSaved, onCancel }: { outing: Outing | null; onSa
       onSaved(saved);
     } catch (error) { setMessage(error instanceof RequestError ? error.message : "Enregistrement indisponible."); } finally { setPending(false); }
   }
-  return <section className="member-form"><h2>{outing ? "Modifier la sortie" : "Nouvelle sortie"}</h2><form onSubmit={save}>
+  return <section className="member-form"><h2>{outing ? "Modifier la sortie" : "Nouvelle sortie"}</h2><form className="outing-form" onSubmit={save}>
     <label>Lieu<input value={values.location} onChange={event => setValues({ ...values, location: event.target.value })} maxLength={200} required /></label>
     <label>Description<textarea value={values.description} onChange={event => setValues({ ...values, description: event.target.value })} maxLength={5_000} rows={6} /></label>
     <label>Organisateur<select value={values.organizer} onChange={event => setValues({ ...values, organizer: event.target.value })}><option value="">Sélectionner un adhérent</option>{values.organizer && !members.some(member => memberName(member) === values.organizer) && <option value={values.organizer}>{values.organizer} (adhérent inactif)</option>}{members.map(member => <option key={member.id} value={memberName(member)}>{memberName(member)}</option>)}</select></label>
