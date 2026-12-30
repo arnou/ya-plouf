@@ -1,5 +1,20 @@
 # Base SQLite : migration, sauvegarde et restauration
 
+## Tests d’intégration
+
+`npm test` exécute les parcours HTTP de feuille de sécurité sur SQLite, ainsi
+que les contrôles d’isolation, de persistance et de réapplication des migrations.
+Ces tests utilisent exclusivement des données fictives et des bases en mémoire
+ou des fichiers temporaires ; aucun service PostgreSQL ni `TEST_DATABASE_URL`
+n’est nécessaire. Une migration en échec doit annuler ses écritures. Les
+requêtes simultanées d’une même commande de sécurité doivent rester idempotentes.
+Les transactions asynchrones du stockage de sécurité sont sérialisées par
+connexion SQLite, y compris si plusieurs instances de cet adaptateur la partagent.
+
+L’ancien test de provisionnement de schémas de preview PostgreSQL est remplacé
+par la vérification des fichiers SQLite isolés ; cela ne met pas en place un
+nouveau service de préproduction. L’outil d’import depuis PostgreSQL est conservé.
+
 ## Migration depuis PostgreSQL
 
 La migration copie les données vers un nouveau fichier SQLite et ne modifie
